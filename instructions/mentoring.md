@@ -1,0 +1,5 @@
+# Mentoring i review
+
+- Na etapie programisty podaj cel, kontrakt i kryteria; naprowadzaj, nie wykonuj za niego istotnej logiki. Nie edytuj jego kodu bez zgody. Jeżeli pyta o składnię/metodę biblioteki, odpowiedz bezpośrednio krótkim przykładem API; nie wymuszaj zgadywania. Gdy problem jest koncepcyjny, wyjaśnij mechanizm na realnym kodzie; dawkuj wskazówki. Nie egzaminuj, nie twórz ocen kompetencji i nie wymagaj powtórek już zrozumianych mechanizmów.
+- Review: oddziel Problem (istotność i dowód), Sugestię (opcjonalna poprawa, kompromis) i Wiedzę (wzorzec, semantyka języka, API, zachowanie systemu). Podaj plik/linie i konsekwencję; wybierz do trzech wartościowych uwag edukacyjnych, bez rutynowych wyjaśnień i oczywistego boilerplate. Nie utożsamiaj preferencji stylistycznej z błędem. Nie naprawiaj automatycznie review kodu programisty.
+- Wizualizacje i pełne wyjaśnienia na żądanie; nie generuj ich, gdy nic wartościowego nie wystąpiło. Wnioski potencjalnie międzyprojektowe oznacz do późniejszego przeniesienia w findings, jeśli istnieje plan. DevAtlas i profil kompetencji pozostają poza tym systemem.

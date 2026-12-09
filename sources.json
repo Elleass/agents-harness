@@ -1,0 +1,6 @@
+{
+  "planning-with-files": {"url":"https://github.com/OthmanAdi/planning-with-files.git", "skills":["planning-with-files"]},
+  "mattpocock": {"url":"https://github.com/mattpocock/skills.git", "skills":["grill-with-docs","grilling","domain-modeling"]},
+  "compound-engineering": {"url":"https://github.com/EveryInc/compound-engineering-plugin.git", "skills":["ce-plan","ce-work","ce-code-review","ce-explain","ce-debug"]},
+  "visual-explainer": {"url":"https://github.com/nicobailon/visual-explainer.git", "skills":["visual-explainer"]}
+}
