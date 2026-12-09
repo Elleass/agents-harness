@@ -77,7 +77,7 @@ instructions/
     └── verification.md      # testy i odbiór
 ```
 
-Aktualizacja z v1: zachowaj istniejący `.sources/` wraz z `revisions.json` (możesz skopiować cały katalog do rozpakowanego v2). Nie uruchamiaj prepare, jeśli chcesz zachować dokładnie te same rewizje. Przejrzyj zmiany i wykonaj `py -3 setup.py install --host both --replace`, następnie verify. Instalator ponownie skopiuje skille z lokalnych źródeł i zrobi kopie poprzednich plików. Nie aktualizuje upstream samodzielnie. Istniejące plany w `.planning/` nie są migrowane; wcześniej uzgodnione bramki pozostają ważne, chyba że świadomie uzgodnisz zmianę procesu dla danego zadania.
+Aktualizacja z v1: zachowaj istniejący `.sources/` wraz z `revisions.json` (możesz skopiować cały katalog do rozpakowanego v2). W v2.1 uruchom prepare, aby dodać ECC; istniejące czyste checkouty nie zostaną zaktualizowane. Przejrzyj zmiany i wykonaj `py -3 setup.py install --host both --replace`, następnie verify. Instalator ponownie skopiuje skille z lokalnych źródeł i zrobi kopie poprzednich plików. Nie aktualizuje upstream samodzielnie. Istniejące plany w `.planning/` nie są migrowane; wcześniej uzgodnione bramki pozostają ważne, chyba że świadomie uzgodnisz zmianę procesu dla danego zadania.
 
 ## 3. Zestaw
 
@@ -123,6 +123,6 @@ Aby wycofać: zamknij agentów, przejrzyj `collaboration/install-receipt.json`, 
 
 Pakiet nie wdraża DevAtlas, globalnej pamięci ani profilu kompetencji. Nie wykonuje instalacji na komputerze użytkownika. Nie zweryfikowano działania wszystkich agentów ani kompatybilności każdej procedury upstream na Windows. Testy lokalne instalatora nie zastępują testu integracyjnego z realnymi klientami.
 
-Testy dostarczone z pakietem: `py -3 -m unittest -v test_setup` (Linux/macOS: `python3 -m unittest -v test_setup`). Korzystają z lokalnych atrap, nie pobierają upstream i nie modyfikują realnej konfiguracji. V2.1 rozszerza testy o wybór hostów, ścieżki OpenCode, izolację instalacji i wycofanie ce-work. Wynik należy zweryfikować w bieżącym środowisku. Sprawdzają migrację układu v1, instalację obu klientów, ochronę przed nadpisaniem, backup instrukcji, modułów i szablonów, wykrywanie brakujących lub zmienionych modułów, usuwanie metadanych hooków i preautoryzacji oraz blokadę przy AGENTS.override.md. Nie potwierdzają zachowania modeli, Windows, MCP ani działania aktualnych skilli upstream.
+Testy dostarczone z pakietem: `py -3 -m unittest -v test_setup` (Linux/macOS: `python3 -m unittest -v test_setup`). Korzystają z lokalnych atrap, nie pobierają upstream i nie modyfikują realnej konfiguracji. V2.1 rozszerza testy o wybór hostów, ścieżki OpenCode, izolację instalacji i wycofanie ce-work. Siedem testów offline przeszło w środowisku Linux (setup.py, test_setup.py i sources.json zgodne z blobami GitHub). Powtórz je na Windows. Sprawdzają migrację układu v1, instalację obu klientów, ochronę przed nadpisaniem, backup instrukcji, modułów i szablonów, wykrywanie brakujących lub zmienionych modułów, usuwanie metadanych hooków i preautoryzacji oraz blokadę przy AGENTS.override.md. Nie potwierdzają zachowania modeli, Windows, MCP ani działania aktualnych skilli upstream.
 
 ECC: https://github.com/affaan-m/ECC (wybrane katalogi skills; rewizja zapisana przez prepare). OpenCode: https://opencode.ai/docs/instructions oraz https://opencode.ai/docs/skills.
