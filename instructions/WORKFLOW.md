@@ -16,3 +16,6 @@ Odczytaj właściwy plan i postęp, porównaj branch/HEAD, diff i status. Krótk
 - Weryfikacja: ... / niewykonane: ...
 - Blokada/ryzyko: ... (pomiń jeśli brak)
 - Następny krok: Pn, wykonawca ... — akceptujesz? (tylko gdy wymagana zgoda)
+
+## Kompaktowanie kontekstu (na podstawie ECC strategic-compact)
+Przed ręcznym kompaktowaniem lub przekazaniem sesji, najlepiej na logicznej granicy etapu, aktualizuj istniejące task_plan.md, findings.md i progress.md, jeśli ich zapis jest dozwolony. Zachowaj bieżący etap, właściciela, zgody, niepewności, dowody testów, istotne decyzje i następny krok. Nie twórz drugiej pamięci ani nie zapisuj transkryptów. Po kompaktowaniu zastosuj procedurę wznowienia; nie zmieniaj bramek. Bez hooków automatycznego compact.

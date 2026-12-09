@@ -45,7 +45,7 @@ class InstallerTests(unittest.TestCase):
                 receipt=json.loads((base/'codex'/'collaboration'/'install-receipt.json').read_text(encoding='utf-8'))
                 backup=next(Path(b) for d,b in receipt['backups'] if d==str(first))
                 self.assertEqual(backup.read_text(encoding='utf-8'),'old instruction')
-                self.assertEqual(receipt['version'], '2.0')
+                self.assertEqual(receipt['version'], '2.1')
                 module_backup = next(Path(b) for d,b in receipt['backups'] if d == str(module))
                 self.assertEqual(module_backup.read_text(encoding='utf-8'), 'old module')
                 template_backup = next(Path(b) for d,b in receipt['backups'] if d == str(template.parent))
@@ -72,7 +72,7 @@ class InstallerTests(unittest.TestCase):
                 self.assertTrue(setup.verify(['codex']))
                 self.assertEqual(custom.read_text(encoding='utf-8'), 'keep')
                 receipt = json.loads((collab/'install-receipt.json').read_text(encoding='utf-8'))
-                self.assertEqual(receipt['version'], '2.0')
+                self.assertEqual(receipt['version'], '2.1')
                 previous = list((config/'collaboration-backups').glob('*/previous-receipt.json'))
                 self.assertEqual(len(previous), 1)
                 self.assertEqual(json.loads(previous[0].read_text(encoding='utf-8'))['version'], '1.0')
@@ -83,5 +83,60 @@ class InstallerTests(unittest.TestCase):
             with patch.object(setup,'read_sources',return_value={}), patch.object(setup,'targets',return_value=(base,base/'AGENTS.md',base/'skills')):
                 with self.assertRaises(RuntimeError): setup.install(['codex'],False)
             self.assertFalse((base/'AGENTS.md').exists())
+
+    def test_host_flags(self):
+        for args, hosts in [
+            (['install'], ['codex','claude']),
+            (['install','--host','both'], ['codex','claude']),
+            (['install','--opencode'], ['opencode']),
+            (['verify','--codex','--opencode'], ['codex','opencode']),
+            (['install','--host','opencode'], ['opencode']),
+            (['verify','--host','all'], list(setup.HOSTS)),
+        ]:
+            self.assertEqual(setup.parse_args(args)[1], hosts)
+        with self.assertRaises(SystemExit):
+            setup.parse_args(['install','--host','both','--opencode'])
+
+    def test_opencode_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp); cache=base/'cache'; cache.mkdir()
+            (cache/'revisions.json').write_text('{}', encoding='utf-8')
+            source=base/'source'; source.mkdir()
+            (source/'SKILL.md').write_text('---\nname: demo\ndescription: test\n---\nBody\n',encoding='utf-8')
+            with patch('pathlib.Path.home', return_value=base), patch.dict(setup.os.environ, {'XDG_CONFIG_HOME':str(base/'xdg'),'CODEX_HOME':str(base/'codex'),'CLAUDE_CONFIG_DIR':str(base/'claude')}), patch.object(setup,'CACHE',cache), patch.object(setup,'NAMES',['demo']), patch.object(setup,'read_sources',return_value={'demo':source}):
+                cfg, instruction, skills=setup.targets('opencode')
+                self.assertEqual(cfg,base/'xdg'/'opencode')
+                setup.install(['opencode'],False)
+                self.assertTrue(setup.verify(['opencode']))
+                self.assertTrue(instruction.is_file())
+                self.assertTrue((skills/'demo'/'SKILL.md').is_file())
+                for name in ['codex','claude','.agents']:
+                    self.assertFalse((base/name).exists())
+
+    def test_retired_skill_backup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp); cache=base/'cache'; cache.mkdir()
+            (cache/'revisions.json').write_text('{}', encoding='utf-8')
+            cfg=base/'opencode'; skills=cfg/'skills'; old=skills/'ce-work'
+            old.mkdir(parents=True)
+            (old/'SKILL.md').write_text('old',encoding='utf-8')
+            collab=cfg/'collaboration'; collab.mkdir()
+            receipt=collab/'install-receipt.json'
+            receipt.write_text(json.dumps({'version':'2.0','installed':[str(old)]}),encoding='utf-8')
+            with patch.object(setup,'CACHE',cache), patch.object(setup,'NAMES',[]), patch.object(setup,'read_sources',return_value={}), patch.object(setup,'targets',return_value=(cfg,cfg/'AGENTS.md',skills)):
+                with self.assertRaises(RuntimeError): setup.install(['opencode'],False)
+                self.assertTrue(old.exists())
+                setup.install(['opencode'],True)
+                self.assertFalse(old.exists())
+                self.assertTrue(setup.verify(['opencode']))
+                data=json.loads(receipt.read_text(encoding='utf-8'))
+                backup=next(Path(b) for d,b in data['backups'] if d==str(old))
+                self.assertEqual((backup/'SKILL.md').read_text(encoding='utf-8'),'old')
+                self.assertNotIn(str(old),data['installed'])
+                old.mkdir()
+                (old/'SKILL.md').write_text('custom',encoding='utf-8')
+                setup.install(['opencode'],True)
+                self.assertEqual((old/'SKILL.md').read_text(encoding='utf-8'),'custom')
+                self.assertFalse(setup.verify(['opencode']))
 
 if __name__=='__main__': unittest.main()

@@ -15,7 +15,9 @@ ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / '.sources'
 SOURCES = json.loads((ROOT / 'sources.json').read_text(encoding='utf-8'))
 NAMES = [name for spec in SOURCES.values() for name in spec['skills']]
-VERSION = '2.0'
+VERSION = '2.1'
+RETIRED = ('ce-work',)
+HOSTS = ('codex', 'claude', 'opencode')
 # Explicit list: only files owned by this kit are replaced.
 MODULES = ('WORKFLOW.md', 'mentoring.md', 'skill-routing.md',
            'workflow/planning.md', 'workflow/task-allocation.md', 'workflow/verification.md')
@@ -46,6 +48,8 @@ def read_sources():
     lock = json.loads((CACHE / 'revisions.json').read_text(encoding='utf-8'))
     result = {}
     for key, spec in SOURCES.items():
+        if key not in lock:
+            raise RuntimeError(f'Brak rewizji {key}; uruchom prepare i przejrzyj źródła.')
         repo = CACHE / key
         if run('git', 'remote', 'get-url', 'origin', cwd=repo) != spec['url'] or run('git', 'rev-parse', 'HEAD', cwd=repo) != lock[key] or run('git', 'status', '--porcelain', cwd=repo):
             raise RuntimeError(f'Źródło zmieniło się od prepare: {repo}')
@@ -55,7 +59,7 @@ def read_sources():
             candidates = [p for p in candidates if re.search(r'^name:\s*[\"\']?'+re.escape(name)+r'[\"\']?\s*$', p.read_text(encoding='utf-8-sig'), re.M)]
             if key == 'planning-with-files':
                 candidates = [p for p in candidates if p.parent == repo/'skills'/name]
-            elif key == 'compound-engineering':
+            elif key in ('compound-engineering', 'ecc'):
                 candidates = [p for p in candidates if p.parent == repo/'skills'/name]
             elif key == 'visual-explainer':
                 candidates = [p for p in candidates if p.parent == repo/'plugins'/name]
@@ -100,8 +104,13 @@ def targets(host):
     if host == 'codex':
         config = Path(os.environ.get('CODEX_HOME', home/'.codex')).expanduser()
         return config, config/'AGENTS.md', home/'.agents'/'skills'
-    config = Path(os.environ.get('CLAUDE_CONFIG_DIR', home/'.claude')).expanduser()
-    return config, config/'CLAUDE.md', config/'skills'
+    if host == 'claude':
+        config = Path(os.environ.get('CLAUDE_CONFIG_DIR', home/'.claude')).expanduser()
+        return config, config/'CLAUDE.md', config/'skills'
+    if host == 'opencode':
+        config = Path(os.environ.get('XDG_CONFIG_HOME') or home/'.config').expanduser()/'opencode'
+        return config, config/'AGENTS.md', config/'skills'
+    raise ValueError(f'Nieznany host: {host}')
 
 
 def install(hosts, replace):
@@ -112,10 +121,27 @@ def install(hosts, replace):
             skill_copy(src, stage/name)
         stamp = dt.datetime.now().strftime('%Y%m%d-%H%M%S-%f')
         copies = []
+        retired = []
+        configs = [targets(host)[0].resolve() for host in hosts]
+        if len(set(configs)) != len(configs):
+            raise RuntimeError('Wybrane hosty mają wspólny katalog konfiguracji; uzgodnij ręcznie.')
         for host in hosts:
             cfg, instruction, skills = targets(host)
             if host == 'codex' and (cfg/'AGENTS.override.md').exists():
                 raise RuntimeError(f'Aktywny override wymaga ręcznego uzgodnienia: {cfg / "AGENTS.override.md"}')
+            receipt = cfg/'collaboration'/'install-receipt.json'
+            if receipt.is_symlink():
+                raise RuntimeError(f'Receipt jest symlinkiem: {receipt}')
+            owned = set()
+            if receipt.is_file():
+                owned = {Path(path).resolve() for path in json.loads(receipt.read_text(encoding='utf-8')).get('installed', [])}
+            for name in RETIRED:
+                dst = skills/name
+                if dst.exists() or dst.is_symlink():
+                    if dst.resolve() in owned and not dst.is_symlink():
+                        retired.append((None, dst, cfg))
+                    else:
+                        print(f'UWAGA: wycofany skill poza własnością kitu, usuń ręcznie po przeglądzie: {dst}')
             copies.append((ROOT/'instructions'/'AGENTS.md', instruction, cfg))
             for name in MODULES:
                 copies.append((ROOT/'instructions'/name, cfg/'collaboration'/name, cfg))
@@ -125,17 +151,21 @@ def install(hosts, replace):
                 copies.append((stage/name, skills/name, cfg))
                 if host == 'codex' and (cfg/'skills'/name).exists() and cfg/'skills' != skills:
                     print(f'UWAGA: możliwy duplikat w starszej ścieżce {cfg / "skills" / name}')
-        collisions = [dst for _,dst,_ in copies if dst.exists() or dst.is_symlink()]
+        operations = copies + retired
+        destinations = [dst.resolve() for _,dst,_ in operations]
+        if len(set(destinations)) != len(destinations):
+            raise RuntimeError('Nakładające się ścieżki instalacji; uzgodnij ręcznie.')
+        collisions = [dst for _,dst,_ in operations if dst.exists() or dst.is_symlink()]
         if collisions and not replace:
             raise RuntimeError('Istniejące pliki; nic nie nadpisano. Sprawdź je i użyj --replace tylko świadomie:\n'+'\n'.join(map(str,collisions)))
         # Never replace symlinks or directories containing symlinks. No mutations before preflight.
-        for _, dst, _ in copies:
+        for _, dst, _ in operations:
             if dst.is_symlink() or (dst.is_dir() and any(p.is_symlink() for p in dst.rglob('*'))):
                 raise RuntimeError(f'Cel zawiera symlink: {dst}. Uzgodnij ręcznie.')
         backups = []
         installed = []
         try:
-            for src,dst,cfg in copies:
+            for src,dst,cfg in operations:
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 if dst.exists():
                     # Backup is outside discovery paths (skills, instructions).
@@ -143,6 +173,8 @@ def install(hosts, replace):
                     backup.parent.mkdir(parents=True, exist_ok=True)
                     shutil.move(str(dst), str(backup))
                     backups.append((dst,backup))
+                if src is None:
+                    continue  # Retired, owned skill is moved to backup only.
                 installed.append(dst)
                 if src.is_dir():
                     shutil.copytree(src,dst)
@@ -182,15 +214,31 @@ def verify(hosts):
             exists = path.is_file()
             print(f'{host}: {"OK" if exists else "BRAK"} {path}')
             ok &= exists
+        for name in RETIRED:
+            path = skills/name
+            if path.exists() or path.is_symlink():
+                print(f'{host}: WYCOFANY SKILL NADAL OBECNY {path}')
+                ok = False
     return ok
 
 
-def main():
+def parse_args(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('action',choices=['prepare','install','verify'])
-    p.add_argument('--host',choices=['codex','claude','both'],default='both')
+    p.add_argument('--host',choices=[*HOSTS,'both','all'],help='both = Codex + Claude (zgodność z v2.0)')
+    for host in HOSTS:
+        p.add_argument('--'+host, action='store_true', help=f'Wybierz {host}; flagi można łączyć')
     p.add_argument('--replace',action='store_true',help='Zastąp istniejące pliki po wykonaniu backupu')
-    a=p.parse_args(); hosts=['codex','claude'] if a.host=='both' else [a.host]
+    a=p.parse_args(argv)
+    selected=[host for host in HOSTS if getattr(a,host)]
+    if a.host and selected:
+        p.error('Użyj --host albo osobnych flag, nie obu jednocześnie.')
+    hosts=selected or (list(HOSTS) if a.host=='all' else [a.host] if a.host in HOSTS else ['codex','claude'])
+    return a, hosts
+
+
+def main():
+    a,hosts=parse_args()
     if a.action=='prepare': prepare()
     elif a.action=='install': install(hosts,a.replace)
     elif not verify(hosts): return 1

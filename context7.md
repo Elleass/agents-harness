@@ -28,3 +28,7 @@ Uruchom Claude Code, `/mcp`, uwierzytelnij serwer jeżeli jest wymagane. Alterna
 - https://github.com/upstash/context7/blob/master/docs/clients/claude-code.mdx
 
 Test: zapytaj o konkretną metodę publicznej biblioteki i wersję, polecając użycie Context7. Sprawdź, czy faktycznie wywołał resolve-library-id i query-docs (lub aktualne odpowiedniki).
+
+## OpenCode
+
+Opcjonalnie skonfiguruj Context7 osobno w OpenCode zgodnie z https://opencode.ai/docs/mcp-servers/ i https://github.com/upstash/context7. Nie nadpisuj istniejącego opencode.json ani nie zapisuj klucza w repo. Instalator kitu nie konfiguruje MCP.
