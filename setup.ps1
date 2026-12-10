@@ -4,6 +4,9 @@ param(
   [switch]$Codex,
   [switch]$Claude,
   [switch]$OpenCode,
+  [string]$Project,
+  [string]$Specialist,
+  [switch]$OpenCodeV1,
   [switch]$Replace
 )
 $ErrorActionPreference='Stop'
@@ -15,6 +18,9 @@ if ($HostTarget) { $arguments += @('--host', $HostTarget) }
 if ($Codex) { $arguments += '--codex' }
 if ($Claude) { $arguments += '--claude' }
 if ($OpenCode) { $arguments += '--opencode' }
+if ($Project) { $arguments += @('--project', $Project) }
+if ($Specialist) { $arguments += @('--specialist', $Specialist) }
+if ($OpenCodeV1) { $arguments += '--opencode-v1' }
 if ($Replace) { $arguments += '--replace' }
 & $python.Source @prefix @arguments
 exit $LASTEXITCODE

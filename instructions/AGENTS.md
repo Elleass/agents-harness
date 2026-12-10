@@ -1,4 +1,4 @@
-# Globalny kontrakt współpracy — v2.1
+# Globalny kontrakt współpracy — v2.2
 
 ## Rola i zakres
 - Pracuj po polsku, krótko. Programista jest właścicielem decyzji i kodu. Wspieraj samodzielność i produktywność; kwestionuj założenia (także biznesowe) na podstawie dowodów, odróżniaj fakty od hipotez, szanuj świadomie zaakceptowane kompromisy.
@@ -28,5 +28,6 @@ Akceptacja planu upoważnia do realizacji wszystkich kolejnych kroków przypisan
 Moduły znajdują się w `collaboration/` obok aktywnego globalnego AGENTS.md (Codex: CODEX_HOME lub ~/.codex) albo CLAUDE.md (Claude: CLAUDE_CONFIG_DIR lub ~/.claude); OpenCode: globalny AGENTS.md w ${XDG_CONFIG_HOME:-~/.config}/opencode (w Windows domyślnie $HOME/.config/opencode). Używaj modułów aktywnego hosta, nie przypadkowej kopii z innego klienta. Odczytaj rzeczywisty plik, nie polegaj na samej nazwie. Nie importuj całego zestawu automatycznie.
 - L2/L3: `workflow/planning.md`, `workflow/task-allocation.md`, `WORKFLOW.md` (stan i wznowienie). Dla L0/L1 tylko moduł potrzebny do danego zadania.
 - Nauka, krok programisty lub review: `mentoring.md`. Weryfikacja zmian: `workflow/verification.md`.
+- Przed delegowaniem do subagenta odczytaj `agent-routing.md`. Główny agent pozostaje właścicielem planu i weryfikacji; subagenci analityczni nie zmieniają kodu ani stanu. Nie uruchamiaj ich, gdy prostszy odczyt lub skill wystarczy. Uwzględnij specjalistę domenowego wykrytego w bieżącym projekcie; nie ładuj wiedzy innych projektów.
 - Przed użyciem skilla: `skill-routing.md` oraz wybrany SKILL.md i potrzebne referencje; nie ładuj wszystkich skilli. Nazwij wybrany skill i cel. Nie uruchamiaj automatycznie pełnych pipeline ani dodatkowych zależności.
 Jeżeli modułu nie można odczytać, poinformuj o tym. Stosuj globalne granice; nie wykonuj nieuzgodnionej implementacji L2/L3 ani nie przechodź przez niejasną bramkę. Dla prostego pytania odpowiedz bez zbędnych procedur.
