@@ -11,15 +11,17 @@ import subprocess
 import sys
 import tempfile
 
+import agent_setup
+
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / '.sources'
 SOURCES = json.loads((ROOT / 'sources.json').read_text(encoding='utf-8'))
 NAMES = [name for spec in SOURCES.values() for name in spec['skills']]
-VERSION = '2.1'
+VERSION = '2.2'
 RETIRED = ('ce-work',)
 HOSTS = ('codex', 'claude', 'opencode')
 # Explicit list: only files owned by this kit are replaced.
-MODULES = ('WORKFLOW.md', 'mentoring.md', 'skill-routing.md',
+MODULES = ('WORKFLOW.md', 'mentoring.md', 'skill-routing.md', 'agent-routing.md',
            'workflow/planning.md', 'workflow/task-allocation.md', 'workflow/verification.md')
 TEMPLATES = ('task_plan.md', 'findings.md', 'progress.md')
 
@@ -113,7 +115,7 @@ def targets(host):
     raise ValueError(f'Nieznany host: {host}')
 
 
-def install(hosts, replace):
+def install(hosts, replace, opencode_v1=False):
     sources = read_sources()
     with tempfile.TemporaryDirectory(prefix='agent-workflow-stage-') as tmp:
         stage = Path(tmp)
@@ -143,6 +145,11 @@ def install(hosts, replace):
                     else:
                         print(f'UWAGA: wycofany skill poza własnością kitu, usuń ręcznie po przeglądzie: {dst}')
             copies.append((ROOT/'instructions'/'AGENTS.md', instruction, cfg))
+            for filename, text in agent_setup.global_agents(host, opencode_v1):
+                src = stage/'agents'/host/filename
+                src.parent.mkdir(parents=True, exist_ok=True)
+                src.write_text(text, encoding='utf-8', newline='\n')
+                copies.append((src, cfg/'agents'/filename, cfg))
             for name in MODULES:
                 copies.append((ROOT/'instructions'/name, cfg/'collaboration'/name, cfg))
             copies.append((ROOT/'templates', cfg/'collaboration'/'templates', cfg))
@@ -198,7 +205,7 @@ def install(hosts, replace):
         for dst,backup in backups: print(f'Kopia: {dst} -> {backup}')
 
 
-def verify(hosts):
+def verify(hosts, opencode_v1=False):
     ok=True
     for host in hosts:
         cfg, instruction, skills = targets(host)
@@ -207,6 +214,11 @@ def verify(hosts):
         expected += [(ROOT/'templates'/name, cfg/'collaboration'/'templates'/name) for name in TEMPLATES]
         for source, path in expected:
             matches = path.is_file() and source.is_file() and path.read_bytes() == source.read_bytes()
+            print(f'{host}: {"OK" if matches else "BRAK LUB RÓŻNICA"} {path}')
+            ok &= matches
+        for filename, text in agent_setup.global_agents(host, opencode_v1):
+            path = cfg/'agents'/filename
+            matches = path.is_file() and path.read_text(encoding='utf-8') == text
             print(f'{host}: {"OK" if matches else "BRAK LUB RÓŻNICA"} {path}')
             ok &= matches
         files = [cfg/'collaboration'/'revisions.json'] + [skills/name/'SKILL.md' for name in NAMES]
@@ -229,19 +241,33 @@ def parse_args(argv=None):
     for host in HOSTS:
         p.add_argument('--'+host, action='store_true', help=f'Wybierz {host}; flagi można łączyć')
     p.add_argument('--replace',action='store_true',help='Zastąp istniejące pliki po wykonaniu backupu')
+    p.add_argument('--project', type=Path, help='Katalog główny projektu Git; tylko instalacja specjalisty')
+    p.add_argument('--specialist', help='Nazwa specjalisty, np. psim-specialist')
+    p.add_argument('--opencode-v1', action='store_true', help='Starszy format uprawnień OpenCode V1')
     a=p.parse_args(argv)
     selected=[host for host in HOSTS if getattr(a,host)]
     if a.host and selected:
         p.error('Użyj --host albo osobnych flag, nie obu jednocześnie.')
     hosts=selected or (list(HOSTS) if a.host=='all' else [a.host] if a.host in HOSTS else ['codex','claude'])
+    if (a.project is None) != (a.specialist is None):
+        p.error('--project i --specialist wymagają siebie nawzajem.')
+    if a.project is not None and (a.action=='prepare' or a.replace or not (selected or a.host)):
+        p.error('Projekt wymaga jawnego hosta i install/verify; bez --replace.')
+    if a.opencode_v1 and 'opencode' not in hosts:
+        p.error('--opencode-v1 wymaga wyboru OpenCode.')
     return a, hosts
 
 
 def main():
     a,hosts=parse_args()
-    if a.action=='prepare': prepare()
-    elif a.action=='install': install(hosts,a.replace)
-    elif not verify(hosts): return 1
+    if a.project is not None:
+        if a.action=='install':
+            agent_setup.install_project(a.project,hosts,a.specialist,a.opencode_v1)
+        elif not agent_setup.verify_project(a.project,hosts,a.specialist,a.opencode_v1):
+            return 1
+    elif a.action=='prepare': prepare()
+    elif a.action=='install': install(hosts,a.replace,a.opencode_v1)
+    elif not verify(hosts,a.opencode_v1): return 1
     return 0
 
 if __name__=='__main__':

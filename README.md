@@ -1,6 +1,6 @@
-# Agent Workflow Kit 2.1 — Codex + Claude Code + OpenCode
+# Agent Workflow Kit 2.2 — Codex + Claude Code + OpenCode
 
-Cel: adaptacyjna współpraca programisty z agentem; rozwój, zrozumienie, samodzielność i produktywność. Nie instalujemy pełnych frameworków ani własnych skilli. Pakiet zawiera krótki globalny kontrakt, moduły ładowane na żądanie, routing, szablony, instalator i selektywny manifest publicznych źródeł. Nie zawiera kodu upstream — pobierany jest w kroku prepare, następnie możesz go przejrzeć. Instalator kopiuje całe katalogi wybranych skilli z referencjami i skryptami; nie uruchamia ich. Dwanaście katalogów skilli, w tym trzy z ECC; ce-work wycofano.
+Cel: adaptacyjna współpraca programisty z agentem; rozwój, zrozumienie, samodzielność i produktywność. Nie instalujemy pełnych frameworków ani własnych skilli. V2.2 dodaje pięciu własnych subagentów analitycznych i lokalnych specjalistów projektowych. Pakiet zawiera krótki globalny kontrakt, moduły ładowane na żądanie, routing, szablony, instalator i selektywny manifest publicznych źródeł. Nie zawiera kodu upstream — pobierany jest w kroku prepare, następnie możesz go przejrzeć. Instalator kopiuje całe katalogi wybranych skilli z referencjami i skryptami; nie uruchamia ich. Dwanaście katalogów skilli, w tym trzy z ECC; ce-work wycofano.
 
 ## 1. Wymagania i instalacja (Windows, PowerShell)
 
@@ -51,6 +51,50 @@ OpenCode uwzględnia `XDG_CONFIG_HOME` (domyślnie `~/.config`). Nie zmieniamy o
 Uwzględniamy CODEX_HOME i CLAUDE_CONFIG_DIR (ścieżka skilli Codex jest użytkownika, niezależna od CODEX_HOME). W instalacji WSL wykonaj kroki w tym samym systemie, w którym działa agent. Globalne instrukcje są kopiami tego samego źródła; edytuj pliki w `instructions/` oraz `templates/` i synchronizuj wybrane instalacje po przeglądzie. Nie są automatycznie synchronizowane. Istniejący `AGENTS.override.md` blokuje instalację Codex. Nie modyfikujemy repozytoriów projektów. W Claude sprawdź `/config` → Project instructions, jeżeli projekt ma jednocześnie CLAUDE.md i AGENTS.md; w starszych wersjach projektowy CLAUDE.md może importować `@AGENTS.md`.
 
 WAŻNE: jeżeli stary prompt pozostaje także w ustawieniach aplikacji Codex/Claude, wyłącz go po ręcznej weryfikacji. Nie zostawiaj sprzecznego automatycznego commit/push. Zainstalowane wcześniej pełne pluginy CE/PWF lub kopie skilli mogą dublować nowe skille i nadal uruchamiać hooki; sprawdź listę pluginów i ręcznie wyłącz duplikaty. Instalator ich nie usuwa. Host może też mieć reguły organizacyjne i hooki niezależne od pakietu.
+
+## Zmiany w v2.2 — wyspecjalizowani agenci
+
+Pięć globalnych agentów: harness-codebase-explorer, harness-researcher, harness-architect, harness-debugger, harness-reviewer. Wspólne definicje w agents/, kontrakt w agents/contract.md, renderowanie natywne w agent_setup.py i routing w instructions/agent-routing.md. Główny agent nadal odpowiada za L0–L3, przydział, mentoring, implementację przypisanych kroków oraz jedyny plan. Subagenci zwracają analizę; nie edytują kodu ani planu. Model nie jest narzucony, brak nowych hooków, MCP i zmian konfiguracji klienta.
+
+Globalna aktualizacja z v2.1: zachowaj .sources, wykonaj install z flagami wybranych klientów i --replace, a następnie verify. Przy aktualizacji z v2.0 lub świeżym checkout najpierw prepare zgodnie z instrukcją v2.1. Instalacja dodaje pięć plików w agents/ pod katalogiem konfiguracyjnym każdego wybranego klienta (TOML dla Codex, Markdown dla pozostałych), z dotychczasowym mechanizmem backupu i receipt. Przełącznik --opencode-v1 wybiera starszy format uprawnień; domyślny jest udokumentowany format OpenCode V2. Użyj tego samego przełącznika przy verify. Sprawdź wersję klienta przed instalacją.
+
+### Lokalny specjalista domenowy w projekcie
+
+Polecenia poniżej można uruchomić z katalogu kitu; ścieżkę projektu dopasuj do swojej maszyny. Projekt musi być katalogiem głównym istniejącego repozytorium Git. Najpierw zalecana jest globalna instalacja Harnessu, żeby główny agent znał routing; sam specjalista nie wymaga prepare ani globalnej instalacji.
+
+```powershell
+py -3 setup.py install --opencode --project C:/workspace/projects/psim --specialist psim-specialist
+py -3 setup.py verify --opencode --project C:/workspace/projects/psim --specialist psim-specialist
+```
+
+Dla Claude/Codex zmień flagę lub połącz flagi. Wrapper: `./setup.ps1 -Action install -OpenCode -Project C:/workspace/projects/psim -Specialist psim-specialist`. Tryb projektowy wymaga jawnego wyboru hosta, nie obsługuje --replace ani prepare, nie zapisuje do globalnego katalogu klienta. Nazwa ma format małe-litery-specialist, np. psim-specialist; prefiks harness- jest zarezerwowany dla globalnych agentów.
+
+```text
+projekt/
+├── AGENTS.md                           # jeśli już istnieje, pozostaje bez zmian
+├── .opencode/agents/psim-specialist.md  # tylko przy --opencode
+├── .claude/agents/psim-specialist.md    # tylko przy --claude
+├── .codex/agents/psim-specialist.toml   # tylko przy --codex
+└── .knowledge/psim-specialist/
+    ├── index.md
+    ├── architecture.md
+    ├── patterns.md
+    └── known-issues.md
+```
+
+Jeden zestaw notatek dla wszystkich wybranych hostów. Uzupełnij index źródłami, wersjami i zakresem; zapisuj tylko zweryfikowaną wiedzę zgodnie z polityką firmy. Specjalista czyta potrzebne notatki na żądanie, sprawdza aktualny kod, zgłasza niepewność i proponuje aktualizację, lecz nie zapisuje jej sam. Paczka publiczna nie zawiera wiedzy o PSIM ani żadnym prywatnym projekcie.
+
+Instalator sprawdza śledzone pliki i dowiązania, dodaje w razie potrzeby konkretne wzorce do lokalnego Git info/exclude (w worktree ten plik może być wspólny dla worktree), sprawdza ignorowanie plików przed zapisem. Nie modyfikuje .gitignore, AGENTS.md, CLAUDE.md, opencode.json ani ustawień modeli. Nie nadpisuje notatek ani różnych definicji, ponowne identyczne uruchomienie jest bezpieczne. Przy sprzecznej regule ignore lub istniejącej innej definicji kończy pracę błędem. verify sprawdza pliki generowane i ich ignorowanie, nie wszystkie przyszłe notatki. Przy własnej modyfikacji definicji zgłosi różnicę. Aby wycofać, ręcznie przejrzyj i usuń tylko wygenerowane pliki oraz odpowiadające im lokalne wzorce; notatki zachowaj, jeśli zawierają wiedzę. Wykluczenie z Git nie jest mechanizmem poufności: git add -f może je ominąć; nie wysyłaj materiałów poza zatwierdzony model/narzędzia.
+
+### Uprawnienia i test akceptacyjny
+
+Claude: allowlista narzędzi Read/Grep/Glob, dodatkowo WebSearch/WebFetch u researchera. OpenCode: natywne deny edycji, shell, delegowania; V2 dodatkowo execute i akcje z podkreślnikiem (MCP/obszar zewnętrzny), dostęp web tylko w roli researchera według zasad hosta. V1: używa legacy permission. Codex: subagenci dziedziczą sandbox i approval policy sesji; instrukcja read-only nie daje osobnego sandboxu. Przy wymaganej twardej izolacji uruchom nadrzędną sesję w trybie read-only i sprawdź ustawienia hosta. Nie traktuj konfiguracji agenta jako gwarancji kontroli nad dowolnym pluginem, MCP lub innym modelem; host może ograniczać dostępne narzędzia i routing. Jeśli brak dostępu do skilla/narzędzia, specjalista analizuje dostępne źródła lub przekazuje blokadę.
+
+Po restarcie klienta, w testowym projekcie poproś o delegowanie mapowania kodu do harness-codebase-explorer i review do harness-reviewer. Sprawdź, czy wykrywa agentów, czy nie ma zmian w kodzie i czy główny agent weryfikuje raport. W projekcie ze specjalistą poproś go o odczyt testowego wpisu z index.md; sprawdź, czy poza tym projektem nie jest dostępny (klient może wykrywać konfigurację nadrzędnych katalogów). Sprawdź zachowanie przy braku wiedzy, próbie niedozwolonej edycji i niedostępności agenta.
+
+Dokumentacja formatów (sprawdzona podczas przygotowania v2.2): https://developers.openai.com/codex/subagents, https://code.claude.com/docs/en/sub-agents, https://opencode.ai/docs/agents/, https://opencode.ai/docs/migrate-v1.
+
+Testy offline: `py -3 -m unittest -v test_setup test_agent_setup`. Testy obejmują istniejące zachowanie instalatora, formaty agentów, tryb projektowy, CLI, izolację hostów, zachowanie notatek i konfiguracji, odmowę zapisu śledzonych plików/dowiązań oraz rollback. Nie zastępują testu rzeczywistych klientów.
 
 ## Zmiany w v2.1
 
@@ -126,3 +170,5 @@ Pakiet nie wdraża DevAtlas, globalnej pamięci ani profilu kompetencji. Nie wyk
 Testy dostarczone z pakietem: `py -3 -m unittest -v test_setup` (Linux/macOS: `python3 -m unittest -v test_setup`). Korzystają z lokalnych atrap, nie pobierają upstream i nie modyfikują realnej konfiguracji. V2.1 rozszerza testy o wybór hostów, ścieżki OpenCode, izolację instalacji i wycofanie ce-work. Siedem testów offline przeszło w środowisku Linux (setup.py, test_setup.py i sources.json zgodne z blobami GitHub). Powtórz je na Windows. Sprawdzają migrację układu v1, instalację obu klientów, ochronę przed nadpisaniem, backup instrukcji, modułów i szablonów, wykrywanie brakujących lub zmienionych modułów, usuwanie metadanych hooków i preautoryzacji oraz blokadę przy AGENTS.override.md. Nie potwierdzają zachowania modeli, Windows, MCP ani działania aktualnych skilli upstream.
 
 ECC: https://github.com/affaan-m/ECC (wybrane katalogi skills; rewizja zapisana przez prepare). OpenCode: https://opencode.ai/docs/instructions oraz https://opencode.ai/docs/skills.
+
+W v2.2 do modułów instalowanych globalnie dochodzi agent-routing.md, a do receipt pliki agentów. Testy projektowe nie pobierają upstream. Nie dodano firmowej wiedzy domenowej do repozytorium.
