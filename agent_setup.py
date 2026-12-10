@@ -6,15 +6,18 @@ import subprocess
 import datetime as dt
 
 import domain_profiles
+import read_access
 
 ROOT = Path(__file__).resolve().parent
 ROLES = ('codebase-explorer', 'researcher', 'architect', 'debugger', 'reviewer')
 HOST_DIRS = {'codex': '.codex', 'claude': '.claude', 'opencode': '.opencode'}
 
 
-def render(host, name, description, body, opencode_v1=False):
+def render(host, name, description, body, opencode_v1=False, read_profile=None):
     contract = (ROOT/'agents'/'contract.md').read_text(encoding='utf-8')
     prompt = contract.rstrip()+'\n\n'+body.strip()+'\n'
+    if read_profile is not None:
+        prompt += read_access.guidance(read_profile)
     if host == 'codex':
         # JSON string quoting is valid TOML basic-string quoting for these texts.
         return name+'.toml', '\n'.join(f'{key} = {json.dumps(value, ensure_ascii=False)}' for key,value in [('name',name),('description',description),('developer_instructions',prompt)])+'\n'
@@ -24,26 +27,25 @@ def render(host, name, description, body, opencode_v1=False):
         lines += ['name: '+name, 'tools: Read, Grep, Glob'+(', WebSearch, WebFetch' if research else ''), 'model: inherit']
     elif host == 'opencode':
         lines += ['mode: subagent']
-        if opencode_v1:
-            lines += ['permission:', '  edit: deny', '  bash: deny', '  task: deny']
-            if not research:
-                lines += ['  webfetch: deny', '  websearch: deny']
-        else:
-            lines += ['permissions:']
-            actions = ['edit', 'shell', 'subagent', 'execute', '*_*']
-            if not research:
-                actions += ['webfetch', 'websearch']
-            for action in actions:
-                lines += ['  - action: '+json.dumps(action), '    resource: "*"', '    effect: deny']
+
+        out = [('*','*','deny'), ('read','*','allow'), ('grep','*','allow'), ('glob','*','allow'), ('skill','*','allow')]
+        if research:
+            out += [('webfetch','*','allow'), ('websearch','*','allow')]
+        out += read_access.external_rules(read_profile or read_access.normalize({}))
+        out += read_access.secret_rules()
+        # Explicit denials make write/delegation constraints visible in both formats.
+        out += [(action,'*','deny') for action in ('edit', 'bash' if opencode_v1 else 'shell', 'task' if opencode_v1 else 'subagent', 'execute')]
+        lines += domain_profiles.format_rules(out, opencode_v1)
     else:
         raise ValueError(f'Nieznany host: {host}')
     return name+'.md', '\n'.join(lines+['---', '', prompt])
 
 
-def global_agents(host, opencode_v1=False):
+def global_agents(host, opencode_v1=False, read_profile=None):
+    read_profile = read_profile or read_access.normalize({})
     for role in ROLES:
         description, body = (ROOT/'agents'/(role+'.md')).read_text(encoding='utf-8').split('\n',1)
-        yield render(host, 'harness-'+role, description, body, opencode_v1)
+        yield render(host, 'harness-'+role, description, body, opencode_v1, read_profile)
 
 
 def project_files(hosts, name, opencode_v1=False, profile=None):

@@ -40,7 +40,7 @@ class AgentTests(unittest.TestCase):
                 self.assertIn('mode: subagent',entries['harness-reviewer.md'])
                 self.assertIn('permissions:',entries['harness-reviewer.md'])
                 self.assertIn('- action: "edit"',entries['harness-reviewer.md'])
-                self.assertIn('permission:\n  edit: deny',dict(agents.global_agents(host,True))['harness-reviewer.md'])
+                self.assertIn('"edit": deny',dict(agents.global_agents(host,True))['harness-reviewer.md'])
 
     def test_project_only_and_idempotent(self):
         (self.root/'AGENTS.md').write_text('existing')

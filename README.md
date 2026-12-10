@@ -1,4 +1,4 @@
-# Agent Workflow Kit 2.2.1 — Codex + Claude Code + OpenCode
+# Agent Workflow Kit 2.2.2 — Codex + Claude Code + OpenCode
 
 Cel: adaptacyjna współpraca programisty z agentem; rozwój, zrozumienie, samodzielność i produktywność. Nie instalujemy pełnych frameworków ani własnych skilli. V2.2 dodaje pięciu własnych subagentów analitycznych i lokalnych specjalistów projektowych. Pakiet zawiera krótki globalny kontrakt, moduły ładowane na żądanie, routing, szablony, instalator i selektywny manifest publicznych źródeł. Nie zawiera kodu upstream — pobierany jest w kroku prepare, następnie możesz go przejrzeć. Instalator kopiuje całe katalogi wybranych skilli z referencjami i skryptami; nie uruchamia ich. Dwanaście katalogów skilli, w tym trzy z ECC; ce-work wycofano.
 
@@ -51,6 +51,10 @@ OpenCode uwzględnia `XDG_CONFIG_HOME` (domyślnie `~/.config`). Nie zmieniamy o
 Uwzględniamy CODEX_HOME i CLAUDE_CONFIG_DIR (ścieżka skilli Codex jest użytkownika, niezależna od CODEX_HOME). W instalacji WSL wykonaj kroki w tym samym systemie, w którym działa agent. Globalne instrukcje są kopiami tego samego źródła; edytuj pliki w `instructions/` oraz `templates/` i synchronizuj wybrane instalacje po przeglądzie. Nie są automatycznie synchronizowane. Istniejący `AGENTS.override.md` blokuje instalację Codex. Nie modyfikujemy repozytoriów projektów. W Claude sprawdź `/config` → Project instructions, jeżeli projekt ma jednocześnie CLAUDE.md i AGENTS.md; w starszych wersjach projektowy CLAUDE.md może importować `@AGENTS.md`.
 
 WAŻNE: jeżeli stary prompt pozostaje także w ustawieniach aplikacji Codex/Claude, wyłącz go po ręcznej weryfikacji. Nie zostawiaj sprzecznego automatycznego commit/push. Zainstalowane wcześniej pełne pluginy CE/PWF lub kopie skilli mogą dublować nowe skille i nadal uruchamiać hooki; sprawdź listę pluginów i ręcznie wyłącz duplikaty. Instalator ich nie usuwa. Host może też mieć reguły organizacyjne i hooki niezależne od pakietu.
+
+## Zmiany w v2.2.2 — szeroki odczyt, wąski zapis
+
+Nowa flaga --read-profile dla globalnych agentów i specjalistów projektowych. Lokalny JSON wskazuje read_paths oraz external_read (ask/deny). OpenCode V1/V2 otrzymuje reguły natywne w definicjach subagentów; Codex/Claude i primary stosują instrukcje w granicach hosta. Żadne dodatkowe uprawnienia zapisu ani MCP nie są nadawane. Zobacz [instrukcję polityki odczytu](docs/read-access.md) i [przykładowy profil](examples/read-profile.json).
 
 ## Zmiany w v2.2.1 — profile domenowe
 

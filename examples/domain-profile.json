@@ -6,5 +6,10 @@
     "read_tools": [],
     "test_write_tools": [],
     "test_only": false
-  }
+  },
+  "read_paths": [
+    "C:/workspace/projects",
+    "C:/workspace/resources"
+  ],
+  "external_read": "ask"
 }

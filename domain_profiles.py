@@ -3,6 +3,8 @@ import json
 from pathlib import Path
 import re
 
+import read_access
+
 
 def load(path=None):
     if path is None:
@@ -28,8 +30,9 @@ def safe_path(path):
 
 
 def normalize(data, root, hosts):
-    if set(data)-{'shared_knowledge', 'knowledge_write_files', 'mcp'}:
+    if set(data)-{'shared_knowledge', 'knowledge_write_files', 'mcp', 'read_paths', 'external_read'}:
         raise ValueError('Nieznane pola profilu domenowego.')
+    access = read_access.normalize({key: data[key] for key in ('read_paths','external_read') if key in data})
     shared = None
     if 'shared_knowledge' in data:
         value = data['shared_knowledge']
@@ -74,19 +77,23 @@ def normalize(data, root, hosts):
         raise ValueError('Zapis MCP wymaga jawnego test_only: true i izolowanego serwera testowego.')
     if (reads or writes or notes) and list(hosts)!=['opencode']:
         raise ValueError('Uprawnienia MCP i zapis wiedzy są obsługiwane wyłącznie dla --opencode.')
-    return {'shared':shared.as_posix() if shared else None,'notes':sorted(set(notes)), 'reads':sorted(reads),'writes':sorted(writes)}
+    return {'shared':shared.as_posix() if shared else None,'notes':sorted(set(notes)), 'reads':sorted(reads),'writes':sorted(writes), 'read_access':access}
 
 
 def rules(profile, legacy=False):
     # Start deny-by-default; allow only the named capabilities. No generic shell,
     # edit, delegation, other MCP, web, execute or plugin actions.
-    out = [('*','*','deny'), ('read','*','allow'), ('grep','*','allow'), ('glob','*','allow'), ('read','*.env','deny'), ('read','*.env.*','deny')]
+    out = [('*','*','deny'), ('read','*','allow'), ('grep','*','allow'), ('glob','*','allow')]
     shared = profile['shared']
-    if shared:
-        out += [('external_directory',shared,'allow'),('external_directory',shared+'/*','allow')]
+    out += read_access.external_rules(profile['read_access'], [shared] if shared else [])
+    out += read_access.secret_rules()
     out += [('edit',path,'ask') for path in profile['notes']]
     out += [(action,'*','allow') for action in profile['reads']]
     out += [(action,'*','ask') for action in profile['writes']]
+    return format_rules(out, legacy)
+
+
+def format_rules(out, legacy=False):
     if not legacy:
         lines = ['permissions:']
         for action, resource, effect in out:
@@ -110,10 +117,10 @@ def rules(profile, legacy=False):
 def guidance(profile):
     lines = ['## Profil domenowy (lokalny, jawny)', 'Wiedza projektowa i współdzielona nie zastępują bieżącej wersji kodu ani danych MCP. Odczytuj tylko potrzebne materiały.']
     if profile['shared']:
-        lines.append('Współdzielona baza: '+profile['shared']+'/index.md. Odczytaj indeks na żądanie; nie czytaj innych projektów.')
+        lines.append('Współdzielona baza: '+profile['shared']+'/index.md. Odczytaj indeks na żądanie; korzystaj z innych projektów tylko jako potrzebnych referencji w granicach polityki odczytu.')
     lines += ['MCP read-only (wyłącznie jawna lista): '+(', '.join(profile['reads']) or 'brak')+'.',
               'MCP test-write (wymaga zgody): '+(', '.join(profile['writes']) or 'brak')+'.',
               'Dozwolone pliki wiedzy do aktualizacji po zgodzie: '+(', '.join(profile['notes']) or 'brak')+'.',
               'Przed odczytem MCP potwierdź zakres delegacji i docelową instancję. Zapis wyłącznie na izolowanej instancji testowej z serwerowym ograniczeniem uprawnień. Główny agent musi przekazać osobną zgodę człowieka na konkretne narzędzie, cel, parametry i oczekiwany efekt; potwierdź je też w hoście (tylko jednorazowa zgoda). Nie używaj zapisu przy nieznanym środowisku, nie wykonuj operacji na produkcji ani sterowania rzeczywistymi urządzeniami, alarmami, kontrolą dostępu, uprawnieniami lub funkcjami bezpieczeństwa. Nie używaj narzędzi dowolnego SQL/poleceń ani nie obchodź ograniczeń. Odczytaj stan przed i po, zgłoś wynik i nie ponawiaj automatycznie przy niepewnym skutku.',
               'Zmianę wiedzy najpierw zaproponuj z dowodem, wersją i treścią diffu. Aktualizuj tylko jawnie wskazany plik po zgodzie człowieka i hosta; pozostałe zmiany przekazuj jako propozycje. Nie zapisuj sekretów. Gdy narzędzie, źródło lub zgoda są niedostępne, zwróć blokadę, nie obchodź jej.']
-    return '\n'.join(lines)+'\n'
+    return '\n'.join(lines)+'\n'+read_access.guidance(profile['read_access'])

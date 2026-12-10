@@ -32,7 +32,9 @@ class DomainTests(unittest.TestCase):
         text = self.install()
         self.assertIn('action: "*"\n    resource: "*"\n    effect: deny',text)
         self.assertIn('MCP read-only (wyłącznie jawna lista): brak.',text)
-        self.assertNotIn('effect: ask',text)
+        self.assertIn('action: "external_directory"\n    resource: "*"\n    effect: ask',text)
+        self.assertNotIn('MCP test-write (wymaga zgody): demo_',text)
+        self.assertNotIn('action: "edit"',text)
 
     def test_profile_rules(self):
         text = self.install(self.profile)
@@ -108,6 +110,27 @@ class DomainTests(unittest.TestCase):
             self.install(self.profile,update=True)
         self.assertEqual(self.agent.read_bytes(),before)
         self.assertFalse(list(self.index.parent.glob('agent-backups/*/*.bak')))
+
+    def test_external_read_profile_keeps_write_restrictions(self):
+        path = self.shared.as_posix()
+        profile = {'read_paths':[path], 'external_read':'deny'}
+        text = self.install(profile)
+        self.assertIn('action: "external_directory"\n    resource: "*"\n    effect: deny',text)
+        self.assertIn('action: "external_directory"\n    resource: '+json.dumps(path+'/*')+'\n    effect: allow',text)
+        self.assertNotIn('action: "edit"',text)
+        self.assertIn('MCP read-only (wyłącznie jawna lista): brak.',text)
+        self.assertTrue(agents.verify_project(self.root,['opencode'],'psim-specialist',profile=profile))
+
+    def test_global_read_profile_formats(self):
+        import read_access
+        access = read_access.normalize({'read_paths':[self.shared.as_posix()]})
+        for legacy in (False,True):
+            text = dict(agents.global_agents('opencode',legacy,access))['harness-reviewer.md']
+            self.assertIn(self.shared.as_posix()+'/*',text)
+            self.assertIn('"edit": deny' if legacy else 'action: "edit"\n    resource: "*"\n    effect: deny',text)
+        for host in ('codex','claude'):
+            text = next(iter(agents.global_agents(host,False,access)))[1]
+            self.assertIn(self.shared.as_posix(),text)
 
     def test_cli_and_duplicate_json(self):
         file = self.root.parent/'profile.json'

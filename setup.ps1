@@ -7,6 +7,7 @@ param(
   [string]$Project,
   [string]$Specialist,
   [string]$DomainProfile,
+  [string]$ReadProfile,
   [switch]$UpdateSpecialist,
   [switch]$OpenCodeV1,
   [switch]$Replace
@@ -22,6 +23,7 @@ if ($Claude) { $arguments += '--claude' }
 if ($OpenCode) { $arguments += '--opencode' }
 if ($Project) { $arguments += @('--project', $Project) }
 if ($Specialist) { $arguments += @('--specialist', $Specialist) }
+if ($ReadProfile) { $arguments += @('--read-profile', $ReadProfile) }
 if ($DomainProfile) { $arguments += @('--domain-profile', $DomainProfile) }
 if ($UpdateSpecialist) { $arguments += '--update-specialist' }
 if ($OpenCodeV1) { $arguments += '--opencode-v1' }
