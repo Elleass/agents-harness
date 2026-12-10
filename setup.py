@@ -13,12 +13,13 @@ import tempfile
 
 import agent_setup
 import domain_profiles
+import read_access
 
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / '.sources'
 SOURCES = json.loads((ROOT / 'sources.json').read_text(encoding='utf-8'))
 NAMES = [name for spec in SOURCES.values() for name in spec['skills']]
-VERSION = '2.2.1'
+VERSION = '2.2.2'
 RETIRED = ('ce-work',)
 HOSTS = ('codex', 'claude', 'opencode')
 # Explicit list: only files owned by this kit are replaced.
@@ -116,10 +117,13 @@ def targets(host):
     raise ValueError(f'Nieznany host: {host}')
 
 
-def install(hosts, replace, opencode_v1=False):
+def install(hosts, replace, opencode_v1=False, read_profile=None):
+    read_profile = read_profile or read_access.normalize({})
     sources = read_sources()
     with tempfile.TemporaryDirectory(prefix='agent-workflow-stage-') as tmp:
         stage = Path(tmp)
+        policy = stage/'read-access.json'
+        policy.write_text(json.dumps(read_profile,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
         for name, src in sources.items():
             skill_copy(src, stage/name)
         stamp = dt.datetime.now().strftime('%Y%m%d-%H%M%S-%f')
@@ -146,7 +150,8 @@ def install(hosts, replace, opencode_v1=False):
                     else:
                         print(f'UWAGA: wycofany skill poza własnością kitu, usuń ręcznie po przeglądzie: {dst}')
             copies.append((ROOT/'instructions'/'AGENTS.md', instruction, cfg))
-            for filename, text in agent_setup.global_agents(host, opencode_v1):
+            copies.append((policy, cfg/'collaboration'/'read-access.json', cfg))
+            for filename, text in agent_setup.global_agents(host, opencode_v1, read_profile):
                 src = stage/'agents'/host/filename
                 src.parent.mkdir(parents=True, exist_ok=True)
                 src.write_text(text, encoding='utf-8', newline='\n')
@@ -206,7 +211,8 @@ def install(hosts, replace, opencode_v1=False):
         for dst,backup in backups: print(f'Kopia: {dst} -> {backup}')
 
 
-def verify(hosts, opencode_v1=False):
+def verify(hosts, opencode_v1=False, read_profile=None):
+    read_profile = read_profile or read_access.normalize({})
     ok=True
     for host in hosts:
         cfg, instruction, skills = targets(host)
@@ -217,7 +223,14 @@ def verify(hosts, opencode_v1=False):
             matches = path.is_file() and source.is_file() and path.read_bytes() == source.read_bytes()
             print(f'{host}: {"OK" if matches else "BRAK LUB RÓŻNICA"} {path}')
             ok &= matches
-        for filename, text in agent_setup.global_agents(host, opencode_v1):
+        policy = cfg/'collaboration'/'read-access.json'
+        try:
+            matches = policy.is_file() and json.loads(policy.read_text(encoding='utf-8')) == read_profile
+        except (ValueError,OSError):
+            matches = False
+        print(f'{host}: {"OK" if matches else "BRAK LUB RÓŻNICA"} {policy}')
+        ok &= matches
+        for filename, text in agent_setup.global_agents(host, opencode_v1, read_profile):
             path = cfg/'agents'/filename
             matches = path.is_file() and path.read_text(encoding='utf-8') == text
             print(f'{host}: {"OK" if matches else "BRAK LUB RÓŻNICA"} {path}')
@@ -247,6 +260,7 @@ def parse_args(argv=None):
     p.add_argument('--opencode-v1', action='store_true', help='Starszy format uprawnień OpenCode V1')
     p.add_argument('--domain-profile', type=Path, help='Lokalny JSON z bazą wiedzy i jawnymi uprawnieniami MCP')
     p.add_argument('--update-specialist', action='store_true', help='Zastąp definicję projektową z lokalnym backupem; nie zmienia notatek')
+    p.add_argument('--read-profile', type=Path, help='Lokalny JSON z read_paths i external_read (install/verify)')
     a=p.parse_args(argv)
     selected=[host for host in HOSTS if getattr(a,host)]
     if a.host and selected:
@@ -260,6 +274,8 @@ def parse_args(argv=None):
         p.error('Profil i aktualizacja specjalisty wymagają --project.')
     if a.update_specialist and a.action != 'install':
         p.error('--update-specialist jest dozwolone tylko dla install.')
+    if a.read_profile is not None and a.action=='prepare':
+        p.error('--read-profile wymaga install/verify.')
     if a.opencode_v1 and 'opencode' not in hosts:
         p.error('--opencode-v1 wymaga wyboru OpenCode.')
     return a, hosts
@@ -267,15 +283,18 @@ def parse_args(argv=None):
 
 def main():
     a,hosts=parse_args()
+    access = read_access.normalize(domain_profiles.load(a.read_profile))
     if a.project is not None:
         profile = domain_profiles.load(a.domain_profile)
+        if a.read_profile is not None:
+            profile = {**access, **profile}
         if a.action=='install':
             agent_setup.install_project(a.project,hosts,a.specialist,a.opencode_v1,profile,a.update_specialist)
         elif not agent_setup.verify_project(a.project,hosts,a.specialist,a.opencode_v1,profile):
             return 1
     elif a.action=='prepare': prepare()
-    elif a.action=='install': install(hosts,a.replace,a.opencode_v1)
-    elif not verify(hosts,a.opencode_v1): return 1
+    elif a.action=='install': install(hosts,a.replace,a.opencode_v1,access)
+    elif not verify(hosts,a.opencode_v1,access): return 1
     return 0
 
 if __name__=='__main__':
