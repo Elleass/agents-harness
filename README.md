@@ -1,4 +1,4 @@
-# Agent Workflow Kit 2.2 — Codex + Claude Code + OpenCode
+# Agent Workflow Kit 2.2.1 — Codex + Claude Code + OpenCode
 
 Cel: adaptacyjna współpraca programisty z agentem; rozwój, zrozumienie, samodzielność i produktywność. Nie instalujemy pełnych frameworków ani własnych skilli. V2.2 dodaje pięciu własnych subagentów analitycznych i lokalnych specjalistów projektowych. Pakiet zawiera krótki globalny kontrakt, moduły ładowane na żądanie, routing, szablony, instalator i selektywny manifest publicznych źródeł. Nie zawiera kodu upstream — pobierany jest w kroku prepare, następnie możesz go przejrzeć. Instalator kopiuje całe katalogi wybranych skilli z referencjami i skryptami; nie uruchamia ich. Dwanaście katalogów skilli, w tym trzy z ECC; ce-work wycofano.
 
@@ -52,6 +52,12 @@ Uwzględniamy CODEX_HOME i CLAUDE_CONFIG_DIR (ścieżka skilli Codex jest użytk
 
 WAŻNE: jeżeli stary prompt pozostaje także w ustawieniach aplikacji Codex/Claude, wyłącz go po ręcznej weryfikacji. Nie zostawiaj sprzecznego automatycznego commit/push. Zainstalowane wcześniej pełne pluginy CE/PWF lub kopie skilli mogą dublować nowe skille i nadal uruchamiać hooki; sprawdź listę pluginów i ręcznie wyłącz duplikaty. Instalator ich nie usuwa. Host może też mieć reguły organizacyjne i hooki niezależne od pakietu.
 
+## Zmiany w v2.2.1 — profile domenowe
+
+Specjalista projektowy może korzystać ze współdzielonej bazy wiedzy. Domyślne uprawnienia OpenCode nie dopuszczają żadnego MCP; lokalny JSON pozwala wybrać dokładne narzędzia odczytu, bezpieczne zapisy wyłącznie dla odizolowanych danych testowych (osobna zgoda) oraz wskazane pliki wiedzy do aktualizacji po zgodzie. Instalator nie konfiguruje ani nie weryfikuje serwera MCP. Zapis produkcyjny i operacje wpływające na rzeczywiste urządzenia lub bezpieczeństwo nie są objęte tym mechanizmem. Profile MCP i zapisu wiedzy są na razie obsługiwane tylko dla OpenCode; ścieżkę współdzielonej wiedzy można wskazać także dla Claude i Codex w trybie odczytu.
+
+**[Instrukcja profili domenowych](docs/domain-profiles.md)** i [pusty profil przykładowy](examples/domain-profile.json). Nowe flagi: --domain-profile oraz --update-specialist (backup definicji, zachowanie notatek). Globalne role pozostają analityczne. Zasady v2.2 poniżej są historycznym opisem; wyjątki domenowe i migrację definiuje dokument v2.2.1.
+
 ## Zmiany w v2.2 — wyspecjalizowani agenci
 
 Pięć globalnych agentów: harness-codebase-explorer, harness-researcher, harness-architect, harness-debugger, harness-reviewer. Wspólne definicje w agents/, kontrakt w agents/contract.md, renderowanie natywne w agent_setup.py i routing w instructions/agent-routing.md. Główny agent nadal odpowiada za L0–L3, przydział, mentoring, implementację przypisanych kroków oraz jedyny plan. Subagenci zwracają analizę; nie edytują kodu ani planu. Model nie jest narzucony, brak nowych hooków, MCP i zmian konfiguracji klienta.
@@ -84,7 +90,7 @@ projekt/
 
 Jeden zestaw notatek dla wszystkich wybranych hostów. Uzupełnij index źródłami, wersjami i zakresem; zapisuj tylko zweryfikowaną wiedzę zgodnie z polityką firmy. Specjalista czyta potrzebne notatki na żądanie, sprawdza aktualny kod, zgłasza niepewność i proponuje aktualizację, lecz nie zapisuje jej sam. Paczka publiczna nie zawiera wiedzy o PSIM ani żadnym prywatnym projekcie.
 
-Instalator sprawdza śledzone pliki i dowiązania, dodaje w razie potrzeby konkretne wzorce do lokalnego Git info/exclude (w worktree ten plik może być wspólny dla worktree), sprawdza ignorowanie plików przed zapisem. Nie modyfikuje .gitignore, AGENTS.md, CLAUDE.md, opencode.json ani ustawień modeli. Nie nadpisuje notatek ani różnych definicji, ponowne identyczne uruchomienie jest bezpieczne. Przy sprzecznej regule ignore lub istniejącej innej definicji kończy pracę błędem. verify sprawdza pliki generowane i ich ignorowanie, nie wszystkie przyszłe notatki. Przy własnej modyfikacji definicji zgłosi różnicę. Aby wycofać, ręcznie przejrzyj i usuń tylko wygenerowane pliki oraz odpowiadające im lokalne wzorce; notatki zachowaj, jeśli zawierają wiedzę. Wykluczenie z Git nie jest mechanizmem poufności: git add -f może je ominąć; nie wysyłaj materiałów poza zatwierdzony model/narzędzia.
+Instalator sprawdza śledzone pliki i dowiązania, dodaje w razie potrzeby konkretne wzorce do lokalnego Git info/exclude (w worktree ten plik może być wspólny dla worktree), sprawdza ignorowanie plików przed zapisem. Nie modyfikuje .gitignore, AGENTS.md, CLAUDE.md, opencode.json ani ustawień modeli. Nie nadpisuje notatek ani różnych definicji bez jawnego --update-specialist (v2.2.1); ponowne identyczne uruchomienie jest bezpieczne. Przy sprzecznej regule ignore lub istniejącej innej definicji kończy pracę błędem. verify sprawdza pliki generowane i ich ignorowanie, nie wszystkie przyszłe notatki. Przy własnej modyfikacji definicji zgłosi różnicę. Aby wycofać, ręcznie przejrzyj i usuń tylko wygenerowane pliki oraz odpowiadające im lokalne wzorce; notatki zachowaj, jeśli zawierają wiedzę. Wykluczenie z Git nie jest mechanizmem poufności: git add -f może je ominąć; nie wysyłaj materiałów poza zatwierdzony model/narzędzia.
 
 ### Uprawnienia i test akceptacyjny
 
@@ -172,3 +178,5 @@ Testy dostarczone z pakietem: `py -3 -m unittest -v test_setup` (Linux/macOS: `p
 ECC: https://github.com/affaan-m/ECC (wybrane katalogi skills; rewizja zapisana przez prepare). OpenCode: https://opencode.ai/docs/instructions oraz https://opencode.ai/docs/skills.
 
 W v2.2 do modułów instalowanych globalnie dochodzi agent-routing.md, a do receipt pliki agentów. Testy projektowe nie pobierają upstream. Nie dodano firmowej wiedzy domenowej do repozytorium.
+
+V2.2.1: 25 testów offline na Linux (test_setup, test_agent_setup, test_domain_profiles); testy profilu korzystają z atrap, bez PSIM i rzeczywistych MCP. Szczegóły w docs/domain-profiles.md.

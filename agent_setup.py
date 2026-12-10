@@ -3,6 +3,9 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import datetime as dt
+
+import domain_profiles
 
 ROOT = Path(__file__).resolve().parent
 ROLES = ('codebase-explorer', 'researcher', 'architect', 'debugger', 'reviewer')
@@ -43,7 +46,7 @@ def global_agents(host, opencode_v1=False):
         yield render(host, 'harness-'+role, description, body, opencode_v1)
 
 
-def project_files(hosts, name, opencode_v1=False):
+def project_files(hosts, name, opencode_v1=False, profile=None):
     if not re.fullmatch(r'[a-z][a-z0-9]*(?:-[a-z0-9]+)*-specialist',name) or len(name)>64 or name.startswith('harness-'):
         raise ValueError('Nazwa specjalisty: np. psim-specialist (małe litery ASCII, maks. 64 znaki).')
     knowledge = Path('.knowledge')/name
@@ -51,6 +54,13 @@ def project_files(hosts, name, opencode_v1=False):
     native = {}
     for host in hosts:
         filename, text = render(host,name,f'Specjalista domenowy projektu: {name}. Użyj, gdy potrzeba wiedzy specyficznej dla systemu.',body,opencode_v1)
+        if profile is not None:
+            prompt = (ROOT/'agents'/'domain-contract.md').read_text(encoding='utf-8')+'\n'+body.replace('nigdy nie modyfikuj notatek samodzielnie.', 'aktualizuj notatki tylko w granicach jawnego profilu i po zgodzie.')+'\n'+domain_profiles.guidance(profile)
+            if host == 'opencode':
+                description = f'Specjalista domenowy projektu: {name}. Wiedza systemu i jawnie delegowane operacje MCP.'
+                text = '\n'.join(['---','description: '+json.dumps(description,ensure_ascii=False),'mode: subagent',*domain_profiles.rules(profile,opencode_v1),'---','',prompt])
+            else:
+                filename, text = render(host,name,f'Specjalista domenowy projektu: {name}. Użyj, gdy potrzeba wiedzy specyficznej dla systemu.',body+'\n'+domain_profiles.guidance(profile),opencode_v1)
         native[Path(HOST_DIRS[host])/'agents'/filename] = text
     notes = {
         knowledge/'index.md': f'# {name}\n\nUzupełnij zakres systemu, wersję i mapę wiarygodnych źródeł.\n\n- [Architektura](architecture.md)\n- [Wzorce integracji i kontrakty](patterns.md)\n- [Znane problemy](known-issues.md)\n\nNie zapisuj sekretów. Oznacz źródło, rewizję i status weryfikacji każdej informacji.\n',
@@ -72,11 +82,12 @@ def ignored(root, path):
     return result.returncode == 0
 
 
-def project_preflight(project, hosts, name, opencode_v1=False):
+def project_preflight(project, hosts, name, opencode_v1=False, profile=None):
     root = Path(project).expanduser().resolve(strict=True)
     if not root.is_dir() or Path(git(root,'rev-parse','--show-toplevel').stdout.strip()).resolve()!=root:
         raise RuntimeError('Podaj katalog główny repozytorium Git.')
-    native, notes, knowledge = project_files(hosts,name,opencode_v1)
+    normalized = domain_profiles.normalize(profile or {}, root, hosts)
+    native, notes, knowledge = project_files(hosts,name,opencode_v1,normalized)
     for rel in [*native, *notes]:
         path = root/rel
         for part in (path,*path.parents):
@@ -92,22 +103,37 @@ def project_preflight(project, hosts, name, opencode_v1=False):
     return root,native,notes,knowledge
 
 
-def install_project(project, hosts, name, opencode_v1=False):
-    root,native,notes,knowledge = project_preflight(project,hosts,name,opencode_v1)
+def install_project(project, hosts, name, opencode_v1=False, profile=None, update=False):
+    root,native,notes,knowledge = project_preflight(project,hosts,name,opencode_v1,profile)
+    replacements = {}
+    backups = {}
+    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     for rel,text in native.items():
         path = root/rel
         if path.exists() and path.read_text(encoding='utf-8')!=text:
-            raise RuntimeError(f'Istniejąca definicja różni się; uzgodnij ręcznie: {path}')
-    paths = [*native,*notes]
+            if not update:
+                raise RuntimeError(f'Istniejąca definicja różni się; użyj --update-specialist po przeglądzie: {path}')
+            backup = knowledge/'agent-backups'/stamp/(rel.parts[0]+'-'+path.name+'.bak')
+            for part in (root/backup, *(root/backup).parents):
+                if part == root:
+                    break
+                if part.is_symlink() or getattr(part,'is_junction',lambda:False)():
+                    raise RuntimeError(f'Symlink/junction w ścieżce backupu: {part}')
+            if (root/backup).exists():
+                raise RuntimeError(f'Backup już istnieje: {backup}')
+            replacements[rel] = path.read_bytes()
+            backups[backup] = replacements[rel]
+    paths = [*native,*notes,*backups]
     exclude = Path(git(root,'rev-parse','--path-format=absolute','--git-path','info/exclude').stdout.strip())
     if exclude.is_symlink() or exclude.parent.is_symlink():
         raise RuntimeError(f'Niebezpieczna ścieżka exclude: {exclude}')
     patterns = ['/'+p.as_posix() for p in native if not ignored(root,p)]
-    if any(not ignored(root,p) for p in notes):
+    if any(not ignored(root,p) for p in [*notes,*backups]):
         patterns += ['/'+knowledge.as_posix()+'/']
     old = exclude.read_bytes() if exclude.exists() else None
     added = ('\n# agents-harness: lokalny specjalista\n'+'\n'.join(patterns)+'\n').encode('utf-8') if patterns else b''
     created = []
+    replaced = []
     try:
         if added:
             exclude.parent.mkdir(parents=True,exist_ok=True)
@@ -115,8 +141,20 @@ def install_project(project, hosts, name, opencode_v1=False):
                 stream.write(added)
         if not all(ignored(root,p) for p in paths):
             raise RuntimeError('Git nie ignoruje wszystkich plików; sprawdź reguły .gitignore.')
+        for rel,data in backups.items():
+            path = root/rel
+            path.parent.mkdir(parents=True,exist_ok=True)
+            with path.open('xb') as stream:
+                created.append(path)
+                stream.write(data)
         for rel,text in {**native,**notes}.items():
             path = root/rel
+            if rel in replacements:
+                if path.read_bytes()!=replacements[rel]:
+                    raise RuntimeError(f'Definicja zmieniła się podczas instalacji: {path}')
+                replaced.append(rel)
+                path.write_text(text,encoding='utf-8',newline='\n')
+                continue
             if path.exists():
                 continue
             path.parent.mkdir(parents=True,exist_ok=True)
@@ -124,6 +162,8 @@ def install_project(project, hosts, name, opencode_v1=False):
                 created.append(path)
                 stream.write(text)
     except Exception:
+        for rel in reversed(replaced):
+            (root/rel).write_bytes(replacements[rel])
         for path in reversed(created):
             path.unlink()
         if added and exclude.is_file() and exclude.read_bytes()==(old or b'')+added:
@@ -132,11 +172,13 @@ def install_project(project, hosts, name, opencode_v1=False):
             else:
                 exclude.write_bytes(old)
         raise
+    for backup in backups:
+        print(f'Kopia poprzedniej definicji: {root/backup}')
     print(f'Lokalny specjalista {name}: {root} ({", ".join(hosts)}). Uzupełnij {knowledge}/index.md.')
 
 
-def verify_project(project, hosts, name, opencode_v1=False):
-    root,native,notes,_ = project_preflight(project,hosts,name,opencode_v1)
+def verify_project(project, hosts, name, opencode_v1=False, profile=None):
+    root,native,notes,_ = project_preflight(project,hosts,name,opencode_v1,profile)
     ok = True
     for rel,text in {**native,**notes}.items():
         path = root/rel
