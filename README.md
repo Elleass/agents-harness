@@ -1,4 +1,4 @@
-# Agent Workflow Kit 2.2 — Codex + Claude Code + OpenCode
+# Agent Workflow Kit 2.3 — Codex + Claude Code + OpenCode
 
 Cel: adaptacyjna współpraca programisty z agentem; rozwój, zrozumienie, samodzielność i produktywność. Nie instalujemy pełnych frameworków ani własnych skilli. V2.2 dodaje pięciu własnych subagentów analitycznych i lokalnych specjalistów projektowych. Pakiet zawiera krótki globalny kontrakt, moduły ładowane na żądanie, routing, szablony, instalator i selektywny manifest publicznych źródeł. Nie zawiera kodu upstream — pobierany jest w kroku prepare, następnie możesz go przejrzeć. Instalator kopiuje całe katalogi wybranych skilli z referencjami i skryptami; nie uruchamia ich. Dwanaście katalogów skilli, w tym trzy z ECC; ce-work wycofano.
 
@@ -51,6 +51,18 @@ OpenCode uwzględnia `XDG_CONFIG_HOME` (domyślnie `~/.config`). Nie zmieniamy o
 Uwzględniamy CODEX_HOME i CLAUDE_CONFIG_DIR (ścieżka skilli Codex jest użytkownika, niezależna od CODEX_HOME). W instalacji WSL wykonaj kroki w tym samym systemie, w którym działa agent. Globalne instrukcje są kopiami tego samego źródła; edytuj pliki w `instructions/` oraz `templates/` i synchronizuj wybrane instalacje po przeglądzie. Nie są automatycznie synchronizowane. Istniejący `AGENTS.override.md` blokuje instalację Codex. Nie modyfikujemy repozytoriów projektów. W Claude sprawdź `/config` → Project instructions, jeżeli projekt ma jednocześnie CLAUDE.md i AGENTS.md; w starszych wersjach projektowy CLAUDE.md może importować `@AGENTS.md`.
 
 WAŻNE: jeżeli stary prompt pozostaje także w ustawieniach aplikacji Codex/Claude, wyłącz go po ręcznej weryfikacji. Nie zostawiaj sprzecznego automatycznego commit/push. Zainstalowane wcześniej pełne pluginy CE/PWF lub kopie skilli mogą dublować nowe skille i nadal uruchamiać hooki; sprawdź listę pluginów i ręcznie wyłącz duplikaty. Instalator ich nie usuwa. Host może też mieć reguły organizacyjne i hooki niezależne od pakietu.
+
+## Zmiany w v2.3 — opcjonalny OpenViking MCP
+
+Harness korzysta z istniejącego, zatwierdzonego serwera OpenViking wyłącznie przez MCP na żądanie. Nie instaluje serwera, pluginów ani hooków, nie konfiguruje automatycznego capture/recall i nie modyfikuje konfiguracji klientów. Context7, workflow L0–L3, skille, `.planning/`, `.knowledge/` i uprawnienia specjalistów pozostają bez zmian. OpenViking nie jest wymagany do działania kitu.
+
+- Skonfiguruj MCP według dokumentacji [OpenViking](https://github.com/volcengine/OpenViking) dla używanego klienta. Jeśli już działa, nie dodawaj go ponownie. Nie zapisuj kluczy ani firmowej wiedzy w tym repozytorium. Zatwierdź również backend modelowy przetwarzający dane.
+- Główny agent wyszukuje dokumentację i wcześniejsze doświadczenia tylko wtedy, gdy są potrzebne, podaje URI źródeł i weryfikuje wyniki. Domyślnie tylko odczyt; zapis/zmiana/usunięcie pamięci wyłącznie na jawne polecenie użytkownika. Nie rozszerzamy uprawnień subagentów do MCP; główny agent może przekazać im niezbędny kontekst.
+- Jeśli chcesz korzystać wyłącznie z MCP, wyłącz automatyczny recall/capture i hooki OpenViking w konfiguracji klienta (jeśli wcześniej je włączyłeś), zachowując działający serwer MCP. Harness nie robi tego automatycznie.
+
+Aktualizacja z v2.2 (zachowaj `.sources/`): `py -3 setup.py install --opencode --replace`, następnie `py -3 setup.py verify --opencode`. Dla innych hostów użyj odpowiednich flag. Instalator nadal nie zmienia konfiguracji MCP. Istniejące lokalne definicje specjalistów nie wymagają migracji.
+
+Test ręczny: sprawdź listę MCP w kliencie; zapytaj w nowej sesji o wcześniej zapisany fakt i poproś o URI. Sprawdź, czy prosty L0 nie wymaga odpytywania pamięci, czy dokumentacja jest weryfikowana oraz czy po wyłączeniu serwera nadal działa zwykły workflow. Testy offline instalatora nie potwierdzają działania MCP.
 
 ## Zmiany w v2.2 — wyspecjalizowani agenci
 
