@@ -58,11 +58,12 @@ Harness korzysta z istniejącego, zatwierdzonego serwera OpenViking wyłącznie 
 
 - Skonfiguruj MCP według dokumentacji [OpenViking](https://github.com/volcengine/OpenViking) dla używanego klienta. Jeśli już działa, nie dodawaj go ponownie. Nie zapisuj kluczy ani firmowej wiedzy w tym repozytorium. Zatwierdź również backend modelowy przetwarzający dane.
 - Główny agent wyszukuje dokumentację i wcześniejsze doświadczenia tylko wtedy, gdy są potrzebne, podaje URI źródeł i weryfikuje wyniki. Domyślnie tylko odczyt; zapis/zmiana/usunięcie pamięci wyłącznie na jawne polecenie użytkownika. Nie rozszerzamy uprawnień subagentów do MCP; główny agent może przekazać im niezbędny kontekst.
+- Wiarygodność pamięci: oznaczaj każde twierdzenie jako `VERIFIED`, `OBSERVED`, `HYPOTHESIS` lub `DECISION`; bez statusu traktuj jako niezweryfikowane. `VERIFIED` wymaga sprawdzonego dowodu pierwotnego, daty i określonego zakresu. Weryfikuj przy okazji bieżącej pracy, zachowuj ograniczenia, a po nowych dowodach proponuj zmianę statusu (także `REFUTED` lub `SUPERSEDED`). Zgoda na ocenę wiarygodności nie oznacza zgody na zapis do pamięci. Szczegółowe reguły są w `instructions/AGENTS.md`.
 - Jeśli chcesz korzystać wyłącznie z MCP, wyłącz automatyczny recall/capture i hooki OpenViking w konfiguracji klienta (jeśli wcześniej je włączyłeś), zachowując działający serwer MCP. Harness nie robi tego automatycznie.
 
 Aktualizacja z v2.2 (zachowaj `.sources/`): `py -3 setup.py install --opencode --replace`, następnie `py -3 setup.py verify --opencode`. Dla innych hostów użyj odpowiednich flag. Instalator nadal nie zmienia konfiguracji MCP. Istniejące lokalne definicje specjalistów nie wymagają migracji.
 
-Test ręczny: sprawdź listę MCP w kliencie; zapytaj w nowej sesji o wcześniej zapisany fakt i poproś o URI. Sprawdź, czy prosty L0 nie wymaga odpytywania pamięci, czy dokumentacja jest weryfikowana oraz czy po wyłączeniu serwera nadal działa zwykły workflow. Testy offline instalatora nie potwierdzają działania MCP.
+Test ręczny: sprawdź listę MCP w kliencie; zapytaj w nowej sesji o wcześniej zapisany fakt i poproś o URI. Sprawdź, czy prosty L0 nie wymaga odpytywania pamięci, czy agent nie uznaje nieudokumentowanej hipotezy lub podsumowania AI za dowód, nie uogólnia pojedynczego testu, proponuje zmianę statusu po sprawdzeniu dowodu bez samowolnego zapisu oraz czy po wyłączeniu serwera nadal działa zwykły workflow. Testy offline instalatora nie potwierdzają działania MCP.
 
 ## Zmiany w v2.2 — wyspecjalizowani agenci
 
