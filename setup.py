@@ -12,12 +12,13 @@ import sys
 import tempfile
 
 import agent_setup
+import domain_profiles
 
 ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / '.sources'
 SOURCES = json.loads((ROOT / 'sources.json').read_text(encoding='utf-8'))
 NAMES = [name for spec in SOURCES.values() for name in spec['skills']]
-VERSION = '2.2'
+VERSION = '2.2.1'
 RETIRED = ('ce-work',)
 HOSTS = ('codex', 'claude', 'opencode')
 # Explicit list: only files owned by this kit are replaced.
@@ -244,6 +245,8 @@ def parse_args(argv=None):
     p.add_argument('--project', type=Path, help='Katalog główny projektu Git; tylko instalacja specjalisty')
     p.add_argument('--specialist', help='Nazwa specjalisty, np. psim-specialist')
     p.add_argument('--opencode-v1', action='store_true', help='Starszy format uprawnień OpenCode V1')
+    p.add_argument('--domain-profile', type=Path, help='Lokalny JSON z bazą wiedzy i jawnymi uprawnieniami MCP')
+    p.add_argument('--update-specialist', action='store_true', help='Zastąp definicję projektową z lokalnym backupem; nie zmienia notatek')
     a=p.parse_args(argv)
     selected=[host for host in HOSTS if getattr(a,host)]
     if a.host and selected:
@@ -253,6 +256,10 @@ def parse_args(argv=None):
         p.error('--project i --specialist wymagają siebie nawzajem.')
     if a.project is not None and (a.action=='prepare' or a.replace or not (selected or a.host)):
         p.error('Projekt wymaga jawnego hosta i install/verify; bez --replace.')
+    if (a.domain_profile is not None or a.update_specialist) and a.project is None:
+        p.error('Profil i aktualizacja specjalisty wymagają --project.')
+    if a.update_specialist and a.action != 'install':
+        p.error('--update-specialist jest dozwolone tylko dla install.')
     if a.opencode_v1 and 'opencode' not in hosts:
         p.error('--opencode-v1 wymaga wyboru OpenCode.')
     return a, hosts
@@ -261,9 +268,10 @@ def parse_args(argv=None):
 def main():
     a,hosts=parse_args()
     if a.project is not None:
+        profile = domain_profiles.load(a.domain_profile)
         if a.action=='install':
-            agent_setup.install_project(a.project,hosts,a.specialist,a.opencode_v1)
-        elif not agent_setup.verify_project(a.project,hosts,a.specialist,a.opencode_v1):
+            agent_setup.install_project(a.project,hosts,a.specialist,a.opencode_v1,profile,a.update_specialist)
+        elif not agent_setup.verify_project(a.project,hosts,a.specialist,a.opencode_v1,profile):
             return 1
     elif a.action=='prepare': prepare()
     elif a.action=='install': install(hosts,a.replace,a.opencode_v1)

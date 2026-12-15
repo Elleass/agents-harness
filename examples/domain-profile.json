@@ -1,0 +1,10 @@
+{
+  "shared_knowledge": "C:/workspace/resources/psim-knowledge",
+  "knowledge_write_files": [],
+  "mcp": {
+    "server": "psim",
+    "read_tools": [],
+    "test_write_tools": [],
+    "test_only": false
+  }
+}

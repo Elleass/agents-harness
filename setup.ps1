@@ -6,6 +6,8 @@ param(
   [switch]$OpenCode,
   [string]$Project,
   [string]$Specialist,
+  [string]$DomainProfile,
+  [switch]$UpdateSpecialist,
   [switch]$OpenCodeV1,
   [switch]$Replace
 )
@@ -20,6 +22,8 @@ if ($Claude) { $arguments += '--claude' }
 if ($OpenCode) { $arguments += '--opencode' }
 if ($Project) { $arguments += @('--project', $Project) }
 if ($Specialist) { $arguments += @('--specialist', $Specialist) }
+if ($DomainProfile) { $arguments += @('--domain-profile', $DomainProfile) }
+if ($UpdateSpecialist) { $arguments += '--update-specialist' }
 if ($OpenCodeV1) { $arguments += '--opencode-v1' }
 if ($Replace) { $arguments += '--replace' }
 & $python.Source @prefix @arguments
