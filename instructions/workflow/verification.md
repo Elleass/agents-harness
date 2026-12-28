@@ -8,3 +8,6 @@
 
 ## Weryfikacja proporcjonalna (na podstawie ECC verification-loop)
 Dla L2/L3 dobierz adekwatne sprawdzenia i wykonaj je w kolejności zależności: build, sprawdzanie typów, lint, testy, bezpieczeństwo, końcowy diff. Stosuj komendy udokumentowane w danym projekcie; nie narzucaj poleceń npm w .NET/C++/Python. Nie instaluj brakujących narzędzi ani nie uruchamiaj operacji sieciowych/produkcyjnych bez zgody. Dla L1 wystarczy adekwatne minimum. Przy każdym istotnym sprawdzeniu zapisz wynik (pass/fail/nie dotyczy/niewykonane i powód), naprawiaj wyłącznie w zatwierdzonym zakresie. Nie uznawaj braku narzędzia za zaliczenie; nie wymuszaj uniwersalnego progu coverage.
+
+## Po istotnym zadaniu
+Jeśli wystąpił nowy, udokumentowany i powtarzalny problem lub sprawdzona metoda przydatna w przyszłości, oceń jedno doświadczenie wg `collaboration/openviking-memory.md`. Utrwalaj wyłącznie zweryfikowane, bezpieczne ustalenia w zatwierdzonej przestrzeni. Przy braku OpenViking lub niepewnym dowodzie zostaw zwięzłe findings, jeśli plan istnieje. Nie uruchamiaj dodatkowej sesji tylko po to, aby pamięć zapełnić.

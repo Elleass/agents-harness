@@ -9,6 +9,7 @@ param(
   [string]$DomainProfile,
   [switch]$UpdateSpecialist,
   [switch]$OpenCodeV1,
+  [switch]$PreserveOpenCodeFrontmatter,
   [switch]$Replace
 )
 $ErrorActionPreference='Stop'
@@ -25,6 +26,7 @@ if ($Specialist) { $arguments += @('--specialist', $Specialist) }
 if ($DomainProfile) { $arguments += @('--domain-profile', $DomainProfile) }
 if ($UpdateSpecialist) { $arguments += '--update-specialist' }
 if ($OpenCodeV1) { $arguments += '--opencode-v1' }
+if ($PreserveOpenCodeFrontmatter) { $arguments += '--preserve-opencode-frontmatter' }
 if ($Replace) { $arguments += '--replace' }
 & $python.Source @prefix @arguments
 exit $LASTEXITCODE

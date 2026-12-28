@@ -45,12 +45,16 @@ class InstallerTests(unittest.TestCase):
                 receipt=json.loads((base/'codex'/'collaboration'/'install-receipt.json').read_text(encoding='utf-8'))
                 backup=next(Path(b) for d,b in receipt['backups'] if d==str(first))
                 self.assertEqual(backup.read_text(encoding='utf-8'),'old instruction')
-                self.assertEqual(receipt['version'], '2.2.1')
+                self.assertEqual(receipt['version'], setup.VERSION)
                 module_backup = next(Path(b) for d,b in receipt['backups'] if d == str(module))
                 self.assertEqual(module_backup.read_text(encoding='utf-8'), 'old module')
                 template_backup = next(Path(b) for d,b in receipt['backups'] if d == str(template.parent))
                 self.assertEqual((template_backup/'task_plan.md').read_text(encoding='utf-8'), 'old template')
                 self.assertIn(str(module), receipt['installed'])
+                for name in ('openviking-memory.md', 'local-worker.md'):
+                    path = base/'codex'/'collaboration'/name
+                    self.assertIn(str(path), receipt['installed'])
+                    self.assertEqual(path.read_bytes(), (setup.ROOT/'instructions'/name).read_bytes())
                 module.unlink()
                 self.assertFalse(setup.verify(hosts))
 
@@ -72,7 +76,7 @@ class InstallerTests(unittest.TestCase):
                 self.assertTrue(setup.verify(['codex']))
                 self.assertEqual(custom.read_text(encoding='utf-8'), 'keep')
                 receipt = json.loads((collab/'install-receipt.json').read_text(encoding='utf-8'))
-                self.assertEqual(receipt['version'], '2.2.1')
+                self.assertEqual(receipt['version'], setup.VERSION)
                 previous = list((config/'collaboration-backups').glob('*/previous-receipt.json'))
                 self.assertEqual(len(previous), 1)
                 self.assertEqual(json.loads(previous[0].read_text(encoding='utf-8'))['version'], '1.0')
@@ -112,6 +116,25 @@ class InstallerTests(unittest.TestCase):
                 self.assertTrue((skills/'demo'/'SKILL.md').is_file())
                 for name in ['codex','claude','.agents']:
                     self.assertFalse((base/name).exists())
+
+    def test_preserve_local_opencode_frontmatter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base=Path(tmp); cache=base/'cache'; cache.mkdir()
+            (cache/'revisions.json').write_text('{}', encoding='utf-8')
+            cfg=base/'opencode'
+            with patch.object(setup,'CACHE',cache), patch.object(setup,'NAMES',[]), patch.object(setup,'read_sources',return_value={}), patch.object(setup,'targets',return_value=(cfg,cfg/'AGENTS.md',cfg/'skills')):
+                setup.install(['opencode'], False)
+                agent=cfg/'agents'/'harness-reviewer.md'
+                custom=b'---\r\nmode: subagent\r\npermissions:\r\n  test: keep\r\n---\r\n'
+                agent.write_bytes(custom+b'old body\r\n')
+                setup.install(['opencode'],True,preserve_opencode_frontmatter=True)
+                self.assertTrue(agent.read_bytes().startswith(custom))
+                self.assertTrue(setup.verify(['opencode'],preserve_opencode_frontmatter=True))
+                self.assertFalse(setup.verify(['opencode']))
+                agent.write_bytes(agent.read_bytes()+b'changed body')
+                self.assertFalse(setup.verify(['opencode'],preserve_opencode_frontmatter=True))
+        with self.assertRaises(RuntimeError):
+            setup.preserve_frontmatter(b'bad header', b'---\n---\nbody')
 
     def test_retired_skill_backup(self):
         with tempfile.TemporaryDirectory() as tmp:

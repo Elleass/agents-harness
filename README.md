@@ -1,6 +1,13 @@
-# Agent Workflow Kit 2.2.1 — Codex + Claude Code + OpenCode
+# Agent Workflow Kit 2.4.0 — Codex + Claude Code + OpenCode
 
 Cel: adaptacyjna współpraca programisty z agentem; rozwój, zrozumienie, samodzielność i produktywność. Nie instalujemy pełnych frameworków ani własnych skilli. V2.2 dodaje pięciu własnych subagentów analitycznych i lokalnych specjalistów projektowych. Pakiet zawiera krótki globalny kontrakt, moduły ładowane na żądanie, routing, szablony, instalator i selektywny manifest publicznych źródeł. Nie zawiera kodu upstream — pobierany jest w kroku prepare, następnie możesz go przejrzeć. Instalator kopiuje całe katalogi wybranych skilli z referencjami i skryptami; nie uruchamia ich. Dwanaście katalogów skilli, w tym trzy z ECC; ce-work wycofano.
+
+## Nowe w v2.4 — niezawodność i kontrolowane uczenie się
+
+- Zarządzane instrukcje zachowują profile domenowe v2.2.1 i przenoszą zasady v2.3 OpenViking do modułu ładowanego na żądanie. Agent utrwala maksymalnie 1–2 bezpieczne, udowodnione lekcje z istotnego zadania, odczytuje je przed podobną pracą i sprawdza skuteczność. Nie włączamy automatycznego capture/recall, nie instalujemy serwera, nie wymagamy OpenViking.
+- Opcjonalny guard OpenCode V2 blokuje powtarzające się identyczne błędy narzędzi i próbuje przerwać sesję, bez logowania danych wejściowych. Dodatkowy heurystyczny filtr zapisów OpenViking nie jest pełnym DLP.
+- `workstation.py` udostępnia audyt bez wyświetlania poświadczeń, świadomą migrację MCP-only, instalację guarda i odwracalną kwarantannę pięciu nakładających się skilli. Opcja instalatora --preserve-opencode-frontmatter zachowuje lokalny model i uprawnienia istniejących agentów OpenCode. Polecenie migrate-worker aktualizuje tylko treść kontraktu local-worker z backupem i zachowuje lokalny frontmatter.
+- [Instrukcja migracji i rollback](docs/workstation.md) • [Trzy benchmarki](docs/benchmarks.md).
 
 ## 1. Wymagania i instalacja (Windows, PowerShell)
 
@@ -35,7 +42,7 @@ py -3 setup.py verify --opencode
 
 Przy aktualizacji użyj `--replace`. Możesz też wywołać `./setup.ps1 -Action install -OpenCode` lub połączyć `-Codex -OpenCode`. Na Linux/macOS użyj `python3` zamiast `py -3`. Alternatywnie Windows: `./setup.ps1 -Action prepare`, `./setup.ps1 -Action install -HostTarget both`, `./setup.ps1 -Action verify`. Jeżeli polityka uruchamiania PowerShell blokuje skrypt, użyj bezpośrednio Pythona, nie zmieniaj polityki systemowej.
 
-Po instalacji wykonaj instrukcję `context7.md` osobno (MCP). Nie dodajemy żadnych hooków, kluczy ani ustawień uprawnień. Zrestartuj klientów.
+Po instalacji wykonaj instrukcję `context7.md` osobno (MCP). Domyślna instalacja nie dodaje hooków, kluczy ani ustawień uprawnień; opcjonalny guard instalujesz osobno zgodnie z instrukcją v2.4. Zrestartuj klientów.
 
 ## 2. Gdzie trafiają pliki
 
@@ -171,7 +178,7 @@ Aby wycofać: zamknij agentów, przejrzyj `collaboration/install-receipt.json`, 
 - https://github.com/EveryInc/compound-engineering-plugin/blob/main/skills/ce-work/SKILL.md
 - https://github.com/nicobailon/visual-explainer
 
-Pakiet nie wdraża DevAtlas, globalnej pamięci ani profilu kompetencji. Nie wykonuje instalacji na komputerze użytkownika. Nie zweryfikowano działania wszystkich agentów ani kompatybilności każdej procedury upstream na Windows. Testy lokalne instalatora nie zastępują testu integracyjnego z realnymi klientami.
+Pakiet nie wdraża DevAtlas, serwera pamięci ani profilu kompetencji; opcjonalne użycie istniejącego OpenViking MCP określają instrukcje v2.4. Nie wykonuje instalacji na komputerze użytkownika. Nie zweryfikowano działania wszystkich agentów ani kompatybilności każdej procedury upstream na Windows. Testy lokalne instalatora nie zastępują testu integracyjnego z realnymi klientami.
 
 Testy dostarczone z pakietem: `py -3 -m unittest -v test_setup` (Linux/macOS: `python3 -m unittest -v test_setup`). Korzystają z lokalnych atrap, nie pobierają upstream i nie modyfikują realnej konfiguracji. V2.1 rozszerza testy o wybór hostów, ścieżki OpenCode, izolację instalacji i wycofanie ce-work. Siedem testów offline przeszło w środowisku Linux (setup.py, test_setup.py i sources.json zgodne z blobami GitHub). Powtórz je na Windows. Sprawdzają migrację układu v1, instalację obu klientów, ochronę przed nadpisaniem, backup instrukcji, modułów i szablonów, wykrywanie brakujących lub zmienionych modułów, usuwanie metadanych hooków i preautoryzacji oraz blokadę przy AGENTS.override.md. Nie potwierdzają zachowania modeli, Windows, MCP ani działania aktualnych skilli upstream.
 

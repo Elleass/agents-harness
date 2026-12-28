@@ -18,12 +18,13 @@ ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / '.sources'
 SOURCES = json.loads((ROOT / 'sources.json').read_text(encoding='utf-8'))
 NAMES = [name for spec in SOURCES.values() for name in spec['skills']]
-VERSION = '2.2.1'
+VERSION = '2.4.0'
 RETIRED = ('ce-work',)
 HOSTS = ('codex', 'claude', 'opencode')
 # Explicit list: only files owned by this kit are replaced.
 MODULES = ('WORKFLOW.md', 'mentoring.md', 'skill-routing.md', 'agent-routing.md',
-           'workflow/planning.md', 'workflow/task-allocation.md', 'workflow/verification.md')
+           'workflow/planning.md', 'workflow/task-allocation.md', 'workflow/verification.md',
+           'openviking-memory.md', 'local-worker.md')
 TEMPLATES = ('task_plan.md', 'findings.md', 'progress.md')
 
 
@@ -116,7 +117,26 @@ def targets(host):
     raise ValueError(f'Nieznany host: {host}')
 
 
-def install(hosts, replace, opencode_v1=False):
+def split_frontmatter(raw):
+    lines = raw.splitlines(keepends=True)
+    if not lines or lines[0].removeprefix(b'\xef\xbb\xbf').strip() != b'---':
+        raise RuntimeError('Brak frontmatter OpenCode; wymagany ręczny przegląd.')
+    end = next((i for i in range(1, len(lines)) if lines[i].strip() == b'---'), None)
+    if end is None:
+        raise RuntimeError('Niepełny frontmatter OpenCode; wymagany ręczny przegląd.')
+    return b''.join(lines[:end+1]), b''.join(lines[end+1:])
+
+
+def preserve_frontmatter(original, generated):
+    head, _ = split_frontmatter(original)
+    _, body = split_frontmatter(generated)
+    nl = b'\r\n' if b'\r\n' in head.splitlines(keepends=True)[0] else b'\n'
+    if not head.endswith(b'\n'):
+        head += nl
+    return head + body.replace(b'\r\n', b'\n').replace(b'\n', nl)
+
+
+def install(hosts, replace, opencode_v1=False, preserve_opencode_frontmatter=False):
     sources = read_sources()
     with tempfile.TemporaryDirectory(prefix='agent-workflow-stage-') as tmp:
         stage = Path(tmp)
@@ -149,8 +169,14 @@ def install(hosts, replace, opencode_v1=False):
             for filename, text in agent_setup.global_agents(host, opencode_v1):
                 src = stage/'agents'/host/filename
                 src.parent.mkdir(parents=True, exist_ok=True)
-                src.write_text(text, encoding='utf-8', newline='\n')
-                copies.append((src, cfg/'agents'/filename, cfg))
+                dst = cfg/'agents'/filename
+                if host == 'opencode' and preserve_opencode_frontmatter and (dst.exists() or dst.is_symlink()):
+                    if dst.is_symlink() or not dst.is_file():
+                        raise RuntimeError('Nieprawidłowa definicja OpenCode; wymagany ręczny przegląd.')
+                    src.write_bytes(preserve_frontmatter(dst.read_bytes(), text.encode('utf-8')))
+                else:
+                    src.write_text(text, encoding='utf-8', newline='\n')
+                copies.append((src, dst, cfg))
             for name in MODULES:
                 copies.append((ROOT/'instructions'/name, cfg/'collaboration'/name, cfg))
             copies.append((ROOT/'templates', cfg/'collaboration'/'templates', cfg))
@@ -206,7 +232,7 @@ def install(hosts, replace, opencode_v1=False):
         for dst,backup in backups: print(f'Kopia: {dst} -> {backup}')
 
 
-def verify(hosts, opencode_v1=False):
+def verify(hosts, opencode_v1=False, preserve_opencode_frontmatter=False):
     ok=True
     for host in hosts:
         cfg, instruction, skills = targets(host)
@@ -219,8 +245,17 @@ def verify(hosts, opencode_v1=False):
             ok &= matches
         for filename, text in agent_setup.global_agents(host, opencode_v1):
             path = cfg/'agents'/filename
-            matches = path.is_file() and path.read_text(encoding='utf-8') == text
-            print(f'{host}: {"OK" if matches else "BRAK LUB RÓŻNICA"} {path}')
+            if host == 'opencode' and preserve_opencode_frontmatter and path.is_file() and not path.is_symlink():
+                try:
+                    _, body = split_frontmatter(path.read_bytes())
+                    _, expected_body = split_frontmatter(text.encode('utf-8'))
+                    matches = body.replace(b'\r\n', b'\n') == expected_body.replace(b'\r\n', b'\n')
+                except RuntimeError:
+                    matches = False
+                print(f'{host}: {"OK (treść; frontmatter lokalny, niesprawdzony)" if matches else "BRAK LUB RÓŻNICA"} {path}')
+            else:
+                matches = path.is_file() and path.read_text(encoding='utf-8') == text
+                print(f'{host}: {"OK" if matches else "BRAK LUB RÓŻNICA"} {path}')
             ok &= matches
         files = [cfg/'collaboration'/'revisions.json'] + [skills/name/'SKILL.md' for name in NAMES]
         for path in files:
@@ -244,6 +279,7 @@ def parse_args(argv=None):
     p.add_argument('--replace',action='store_true',help='Zastąp istniejące pliki po wykonaniu backupu')
     p.add_argument('--project', type=Path, help='Katalog główny projektu Git; tylko instalacja specjalisty')
     p.add_argument('--specialist', help='Nazwa specjalisty, np. psim-specialist')
+    p.add_argument('--preserve-opencode-frontmatter', action='store_true', help='Zachowaj istniejący lokalny YAML agentów OpenCode; verify sprawdza tylko treść')
     p.add_argument('--opencode-v1', action='store_true', help='Starszy format uprawnień OpenCode V1')
     p.add_argument('--domain-profile', type=Path, help='Lokalny JSON z bazą wiedzy i jawnymi uprawnieniami MCP')
     p.add_argument('--update-specialist', action='store_true', help='Zastąp definicję projektową z lokalnym backupem; nie zmienia notatek')
@@ -260,6 +296,8 @@ def parse_args(argv=None):
         p.error('Profil i aktualizacja specjalisty wymagają --project.')
     if a.update_specialist and a.action != 'install':
         p.error('--update-specialist jest dozwolone tylko dla install.')
+    if a.preserve_opencode_frontmatter and ('opencode' not in hosts or a.project is not None or a.action=='prepare'):
+        p.error('--preserve-opencode-frontmatter wymaga globalnego install/verify z OpenCode.')
     if a.opencode_v1 and 'opencode' not in hosts:
         p.error('--opencode-v1 wymaga wyboru OpenCode.')
     return a, hosts
@@ -274,8 +312,8 @@ def main():
         elif not agent_setup.verify_project(a.project,hosts,a.specialist,a.opencode_v1,profile):
             return 1
     elif a.action=='prepare': prepare()
-    elif a.action=='install': install(hosts,a.replace,a.opencode_v1)
-    elif not verify(hosts,a.opencode_v1): return 1
+    elif a.action=='install': install(hosts,a.replace,a.opencode_v1,a.preserve_opencode_frontmatter)
+    elif not verify(hosts,a.opencode_v1,a.preserve_opencode_frontmatter): return 1
     return 0
 
 if __name__=='__main__':

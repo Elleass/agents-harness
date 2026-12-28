@@ -21,3 +21,6 @@ PWF: odczytaj aktualny SKILL.md i sprawdź resolver oraz initializer. Właściwy
 
 
 `ce-work` jest wycofany; implementację prowadzi własny workflow. `verification-loop` i `strategic-compact` z ECC są zaadaptowane odpowiednio w `workflow/verification.md` i `WORKFLOW.md`, nie instaluj ich jako konkurencyjnych procedur. OpenCode może wykrywać skille innych klientów; ignoruj ce-work i nie uruchamiaj pełnych pluginów.
+
+## Nakładające się lokalne skille
+Globalny kontrakt i moduły Harness są podstawą. Nie wczytuj dodatkowego skilla wyłącznie po to, aby powtórzyć tę samą procedurę. Szczególnie `proportional-planning`, `scope-discipline`, `evidence-before-done`, `ground-claims` i `diff-review` nakładają się na wbudowany workflow; wybierz co najwyżej jeden potrzebny proces. Opcjonalny audyt workstation.py wskazuje te skille, a jawna kwarantanna przenosi tylko ich lokalne katalogi do backupu; nie usuwa skilli innych klientów. `safe-shell` jest przydatny przy destrukcyjnych operacjach, nie zastępuje zgody. Nie dubluj wstępnych pytań i raportów.

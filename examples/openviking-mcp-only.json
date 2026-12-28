@@ -1,0 +1,12 @@
+{
+  "plugin": {
+    "opencode": {
+      "mcpEnabled": true,
+      "autoCapture": false,
+      "autoRecall": false,
+      "noAutoInject": true,
+      "repoContext": false,
+      "skipSubagentSessions": true
+    }
+  }
+}
