@@ -18,13 +18,18 @@ ROOT = Path(__file__).resolve().parent
 CACHE = ROOT / '.sources'
 SOURCES = json.loads((ROOT / 'sources.json').read_text(encoding='utf-8'))
 NAMES = [name for spec in SOURCES.values() for name in spec['skills']]
-VERSION = '2.2.1'
+VERSION = '2.2.2-implementer-test'
 RETIRED = ('ce-work',)
 HOSTS = ('codex', 'claude', 'opencode')
 # Explicit list: only files owned by this kit are replaced.
 MODULES = ('WORKFLOW.md', 'mentoring.md', 'skill-routing.md', 'agent-routing.md',
            'workflow/planning.md', 'workflow/task-allocation.md', 'workflow/verification.md')
 TEMPLATES = ('task_plan.md', 'findings.md', 'progress.md')
+WORKER_FILES = {
+    'workers/agy.py': 'agy.py',
+    'agents/implementation-contract.md': 'implementation-contract.md',
+    'agents/implementer.md': 'implementer.md',
+}
 
 
 def run(*args, cwd=None):
@@ -153,6 +158,8 @@ def install(hosts, replace, opencode_v1=False):
                 copies.append((src, cfg/'agents'/filename, cfg))
             for name in MODULES:
                 copies.append((ROOT/'instructions'/name, cfg/'collaboration'/name, cfg))
+            for source, name in WORKER_FILES.items():
+                copies.append((ROOT/source, cfg/'collaboration'/'workers'/name, cfg))
             copies.append((ROOT/'templates', cfg/'collaboration'/'templates', cfg))
             copies.append((CACHE/'revisions.json', cfg/'collaboration'/'revisions.json', cfg))
             for name in NAMES:
@@ -212,6 +219,7 @@ def verify(hosts, opencode_v1=False):
         cfg, instruction, skills = targets(host)
         expected = [(ROOT/'instructions'/'AGENTS.md', instruction)]
         expected += [(ROOT/'instructions'/name, cfg/'collaboration'/name) for name in MODULES]
+        expected += [(ROOT/source, cfg/'collaboration'/'workers'/name) for source,name in WORKER_FILES.items()]
         expected += [(ROOT/'templates'/name, cfg/'collaboration'/'templates'/name) for name in TEMPLATES]
         for source, path in expected:
             matches = path.is_file() and source.is_file() and path.read_bytes() == source.read_bytes()

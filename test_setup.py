@@ -31,6 +31,12 @@ class InstallerTests(unittest.TestCase):
                 self.assertTrue(setup.verify(hosts))
                 first=target('codex')[1]
                 first.write_text('old instruction',encoding='utf-8')
+                worker = base/'codex'/'collaboration'/'workers'/'agy.py'
+                self.assertEqual(worker.read_bytes(), (setup.ROOT/'workers'/'agy.py').read_bytes())
+                for dest in setup.WORKER_FILES.values():
+                    self.assertTrue((worker.parent/dest).is_file())
+                worker.write_text('old worker', encoding='utf-8')
+                self.assertFalse(setup.verify(hosts))
                 module = base/'codex'/'collaboration'/'workflow'/'planning.md'
                 module.write_text('old module', encoding='utf-8')
                 template = base/'codex'/'collaboration'/'templates'/'task_plan.md'
@@ -45,12 +51,16 @@ class InstallerTests(unittest.TestCase):
                 receipt=json.loads((base/'codex'/'collaboration'/'install-receipt.json').read_text(encoding='utf-8'))
                 backup=next(Path(b) for d,b in receipt['backups'] if d==str(first))
                 self.assertEqual(backup.read_text(encoding='utf-8'),'old instruction')
-                self.assertEqual(receipt['version'], '2.2.1')
+                self.assertEqual(receipt['version'], setup.VERSION)
                 module_backup = next(Path(b) for d,b in receipt['backups'] if d == str(module))
                 self.assertEqual(module_backup.read_text(encoding='utf-8'), 'old module')
                 template_backup = next(Path(b) for d,b in receipt['backups'] if d == str(template.parent))
                 self.assertEqual((template_backup/'task_plan.md').read_text(encoding='utf-8'), 'old template')
                 self.assertIn(str(module), receipt['installed'])
+                self.assertIn(str(worker), receipt['installed'])
+                worker_backup = next(Path(b) for d,b in receipt['backups'] if d==str(worker))
+                self.assertEqual(worker_backup.read_text(encoding='utf-8'), 'old worker')
+                self.assertEqual(worker.read_bytes(), (setup.ROOT/'workers'/'agy.py').read_bytes())
                 module.unlink()
                 self.assertFalse(setup.verify(hosts))
 
@@ -72,7 +82,7 @@ class InstallerTests(unittest.TestCase):
                 self.assertTrue(setup.verify(['codex']))
                 self.assertEqual(custom.read_text(encoding='utf-8'), 'keep')
                 receipt = json.loads((collab/'install-receipt.json').read_text(encoding='utf-8'))
-                self.assertEqual(receipt['version'], '2.2.1')
+                self.assertEqual(receipt['version'], setup.VERSION)
                 previous = list((config/'collaboration-backups').glob('*/previous-receipt.json'))
                 self.assertEqual(len(previous), 1)
                 self.assertEqual(json.loads(previous[0].read_text(encoding='utf-8'))['version'], '1.0')

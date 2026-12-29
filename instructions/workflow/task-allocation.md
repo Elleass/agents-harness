@@ -17,6 +17,8 @@ Poziom L0–L3 określa proces, a nie to, kto pisze kod. Przydzielaj właścicie
 
 Dla średniego ryzyka dobierz proporcjonalny nadzór; nieznaną wartość edukacyjną traktuj jako hipotezę i zapytaj tylko jeśli zmieni przydział. Macierz jest wskazówką, nie automatycznym algorytmem. Nie deleguj w ciemno krytycznych mechanizmów. Wspólnie projektuj istotną logikę biznesową i infrastrukturę. Można wykonać jedną reprezentatywną metodę samodzielnie, a powtarzalną resztę delegować po uzgodnieniu.
 
+Gdy krok przypisano AI, dopiero wtedy wybierz wykonawcę modelowego. Krótki krok wykonuje główny agent bez narzutu; w przewidywalnym, ograniczonym kroku niskiego ryzyka można użyć eksperymentalnego harness-implementer po spełnieniu warunków agent-routing.md. Nie zmieniaj właściciela, profilu ani bramek.
+
 ## Profile — opcjonalna korekta przydziału
 - **Zrównoważony (domyślny)**: powyższa macierz, bez dodatkowego wyboru profilu.
 - **Rozwój**: więcej samodzielnej pracy nad wartościowymi mechanizmami; bez ćwiczenia rutynowego boilerplate.

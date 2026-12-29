@@ -1,4 +1,4 @@
-# Agent Workflow Kit 2.2.1 — Codex + Claude Code + OpenCode
+# Agent Workflow Kit 2.2.2-implementer-test — Codex + Claude Code + OpenCode
 
 Cel: adaptacyjna współpraca programisty z agentem; rozwój, zrozumienie, samodzielność i produktywność. Nie instalujemy pełnych frameworków ani własnych skilli. V2.2 dodaje pięciu własnych subagentów analitycznych i lokalnych specjalistów projektowych. Pakiet zawiera krótki globalny kontrakt, moduły ładowane na żądanie, routing, szablony, instalator i selektywny manifest publicznych źródeł. Nie zawiera kodu upstream — pobierany jest w kroku prepare, następnie możesz go przejrzeć. Instalator kopiuje całe katalogi wybranych skilli z referencjami i skryptami; nie uruchamia ich. Dwanaście katalogów skilli, w tym trzy z ECC; ce-work wycofano.
 
@@ -51,6 +51,12 @@ OpenCode uwzględnia `XDG_CONFIG_HOME` (domyślnie `~/.config`). Nie zmieniamy o
 Uwzględniamy CODEX_HOME i CLAUDE_CONFIG_DIR (ścieżka skilli Codex jest użytkownika, niezależna od CODEX_HOME). W instalacji WSL wykonaj kroki w tym samym systemie, w którym działa agent. Globalne instrukcje są kopiami tego samego źródła; edytuj pliki w `instructions/` oraz `templates/` i synchronizuj wybrane instalacje po przeglądzie. Nie są automatycznie synchronizowane. Istniejący `AGENTS.override.md` blokuje instalację Codex. Nie modyfikujemy repozytoriów projektów. W Claude sprawdź `/config` → Project instructions, jeżeli projekt ma jednocześnie CLAUDE.md i AGENTS.md; w starszych wersjach projektowy CLAUDE.md może importować `@AGENTS.md`.
 
 WAŻNE: jeżeli stary prompt pozostaje także w ustawieniach aplikacji Codex/Claude, wyłącz go po ręcznej weryfikacji. Nie zostawiaj sprzecznego automatycznego commit/push. Zainstalowane wcześniej pełne pluginy CE/PWF lub kopie skilli mogą dublować nowe skille i nadal uruchamiać hooki; sprawdź listę pluginów i ręcznie wyłącz duplikaty. Instalator ich nie usuwa. Host może też mieć reguły organizacyjne i hooki niezależne od pakietu.
+
+## Eksperyment v2.2.2 — worker implementacyjny
+
+Opcjonalny zewnętrzny worker AGY (domyślnie Gemini Helium Medium) dla ograniczonych kroków implementacyjnych już przypisanych AI. Zachowuje pięć istniejących natywnych ról read-only i nie konfiguruje OpenViking. Instalator kopiuje skrypt i osobny kontrakt do `collaboration/workers/` wybranych hostów z dotychczasowym backupem/receipt; niczego nie uruchamia i nie zmienia ustawień modeli ani uprawnień klienta. AGY musi być niezależnie zainstalowane i autoryzowane. Każde wywołanie wymaga konkretnej zgody na wysłanie wskazanego zadania i plików do Google.
+
+[Instrukcja implementera i test akceptacyjny](docs/implementer.md). Testy offline: `py -3 -m unittest -v test_setup test_agent_setup test_domain_profiles test_implementer`.
 
 ## Zmiany w v2.2.1 — profile domenowe
 
